@@ -11,3 +11,10 @@ app/build/
 .idea/
 *.aab
 *.apk
+*.p12
+*.pfx
+*.pem
+*.key
+.env
+.env.*
+kitsu-update-stable.json

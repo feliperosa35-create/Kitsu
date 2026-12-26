@@ -1,12 +1,12 @@
 # Kitsu Camera
 
-[English](README.md) · [Créditos e contribuidores](CONTRIBUTORS.md) · [Licenças de terceiros](THIRD_PARTY_NOTICES.md) · [Auditoria de licenças](AUDITORIA_LICENCAS.md)
+[English](README.md) · [Créditos e contribuidores](CONTRIBUTORS.md) · [Licenças de terceiros](THIRD_PARTY_NOTICES.md) · [Auditoria de licenças](AUDITORIA_LICENCAS.md) · [Privacidade](PRIVACY.md) · [Histórico](CHANGELOG.md)
 
 Kitsu é um projeto de câmera Android voltado à fotografia manual, vídeo cinematográfico, processamento de cor no aparelho e fotografia computacional em diferentes celulares. Usa Kotlin, interoperabilidade Java, Rust/JNI, Camera2, MediaCodec e OpenGL ES. Os controles e caminhos de processamento respeitam as capacidades de cada aparelho, sem prometer recursos que o sensor ou codificador não oferecem.
 
 ## Versão e instalação
 
-**1.7-pro-en-pt-fix1** (versão interna 8), Android 10 / API 29 ou superior, API-alvo 36. O APK de teste em GitHub Releases é uma variante independente de teste de filme, `io.github.feliperosa35_create.kitsu.paperlab.filme`, com nome de instalação Kitsu. Não é o pacote de produção `io.github.feliperosa35_create.kitsu`.
+**1.8.0-en-pt-update-test** (versão interna 9), Android 10 / API 29 ou superior, API-alvo 36. O APK de teste em GitHub Releases é uma variante independente de teste de filme, `io.github.feliperosa35_create.kitsu.paperlab.filme.updater`, com nome Kitsu. Pode coexistir com o pacote de teste Fix 1 e não o substitui. Não é o pacote de produção `io.github.feliperosa35_create.kitsu`.
 
 Inclui bibliotecas Rust para arm64-v8a, armeabi-v7a, x86_64 e x86. O Android exige a mesma assinatura para atualizar um pacote instalado. Esta versão foi assinada com chave de depuração do ambiente, não a chave de produção do titular. Se as assinaturas forem diferentes, preserve suas mídias e não desinstale a versão anterior só para forçar uma atualização. Instale apenas de fontes confiáveis.
 
@@ -45,16 +45,20 @@ Os modos vêm das características Camera2, configurações dos streams e verifi
 
 Em um aparelho da classe do POCO C65, comece com SDR, 1080p a 30 ou 24 fps, H.264; ative um processador opcional por vez. Esta versão não tem certificação de compatibilidade física. Confira duração, último quadro, movimento, áudio e publicação na galeria.
 
+## Atualizações
+
+Abra Opções → Versão. A consulta manual acessa as releases públicas do GitHub; a busca automática é opcional (uma tentativa por 24 horas, com a câmera ociosa). A seleção exige código de versão superior, pacote e certificado compatíveis, canal correto e SHA-256 do APK informado pelo GitHub. O app abre a página oficial somente mediante toque; não instala APKs silenciosamente. O canal estável é separado do teste; veja [instruções de assinatura definitiva](LEIA-ME_PUBLICAR.md). A produção 1.8.0 utiliza versionCode 100 e a chave do mantenedor.
+
 ## Privacidade
 
-O manifesto-fonte declara CAMERA e RECORD_AUDIO, sem permissão INTERNET. As mídias são publicadas via MediaStore e as preferências ficam no aparelho. A galeria compartilha itens escolhidos pelo seletor Android. Serviços opcionais do sistema (fontes baixáveis e reconhecimento de fala) estão sujeitos ao comportamento de seus provedores. O compartilhamento envia conteúdo ao app escolhido pelo usuário. Não há declaração sobre as práticas de dados desses serviços de terceiros.
+O manifesto declara CAMERA, RECORD_AUDIO e INTERNET. O verificador de atualizações consulta as releases públicas do GitHub por HTTPS, sem enviar fotos, vídeos, conta, diagnósticos ou identificadores do aparelho. A consulta automática pode ser desativada; o download é iniciado pelo usuário. As mídias são publicadas via MediaStore e as preferências ficam no aparelho. A galeria compartilha itens escolhidos pelo seletor Android. Serviços opcionais do sistema (fontes baixáveis e reconhecimento de fala) estão sujeitos ao comportamento de seus provedores. O compartilhamento envia conteúdo ao app escolhido pelo usuário. Não há declaração sobre as práticas de dados desses serviços de terceiros.
 
 ## Compilação do projeto
 
 Instale SDK Android 36, ferramentas de build, JDK compatível (17 ou superior) e use o Gradle Wrapper incluído. Para a mesma variante de teste de filme com bibliotecas nativas incluídas:
 
 ```sh
-./gradlew -PpaperLab -PfilmTest -Prust=false :app:assembleDebug
+./gradlew -PpaperLab -PfilmTest -PupdateLab -Prust=false :app:assembleDebug
 ```
 
 No Windows, use `gradlew.bat`. Saída: `app/build/outputs/apk/debug/app-debug.apk`.
@@ -74,7 +78,7 @@ Para recompilar a parte nativa, instale Rust, alvos Android via rustup, NDK e ca
 
 ## Validação e próximos passos
 
-Esta revisão corrige o crash de inicialização causado pela expressão regular do seletor no ICU, retira a compilação de traduções da abertura em português e acrescenta o retorno seguro ao português e a verificação de regressão ICU. Preserva o seletor por toque, nomes analógicos neutros, binários nativos atualizados, documentação bilíngue e inventários de licenças. Testes nativos: 60 passaram, quatro ignorados pelo projeto. Fix 1: três testes Kotlin do catálogo de tradução passaram e 159 expressões regulares ICU geradas foram verificadas no host. Os fontes de testes Android compilaram, mas não foi possível baixar o Android instrumentado do Robolectric no ambiente; esses testes não foram executados com sucesso. Câmera, áudio, GPU e encoder não foram exercitados em hardware físico. Antes de publicar como versão estável, teste idioma, captura, salvamento, rotação, compartilhamento e estabilização em celulares reais.
+Esta revisão introduz o verificador de atualizações compatíveis do GitHub e o script de assinatura definitiva, preservando a correção do crash de inicialização causado pela expressão regular do seletor no ICU, retira a compilação de traduções da abertura em português e acrescenta o retorno seguro ao português e a verificação de regressão ICU. Preserva o seletor por toque, nomes analógicos neutros, binários nativos atualizados, documentação bilíngue e inventários de licenças. Testes nativos da recompilação anterior: 60 passaram, quatro ignorados pelo projeto. 1.8: seis testes Kotlin da política de atualização e três de tradução passaram. Fix 1: três testes Kotlin do catálogo de tradução passaram e 159 expressões regulares ICU geradas foram verificadas no host. Os fontes de testes Android compilaram, mas não foi possível baixar o Android instrumentado do Robolectric no ambiente; esses testes não foram executados com sucesso. Câmera, áudio, GPU e encoder não foram exercitados em hardware físico. Antes de publicar como versão estável, teste idioma, captura, salvamento, rotação, compartilhamento e estabilização em celulares reais.
 
 ## Créditos e licença
 

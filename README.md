@@ -1,12 +1,12 @@
 # Kitsu Camera
 
-[Português (Brasil)](README.pt-BR.md) · [Credits and contributors](CONTRIBUTORS.md) · [Third-party licenses](THIRD_PARTY_NOTICES.md) · [License review (PT-BR)](AUDITORIA_LICENCAS.md)
+[Português (Brasil)](README.pt-BR.md) · [Credits and contributors](CONTRIBUTORS.md) · [Third-party licenses](THIRD_PARTY_NOTICES.md) · [License review (PT-BR)](AUDITORIA_LICENCAS.md) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md)
 
 Kitsu is an Android camera project focused on manual photography, cinematic video, on-device color processing, and computational imaging on a wide range of mobile hardware. It uses Kotlin, Java interoperability, Rust/JNI, Camera2, MediaCodec, and OpenGL ES. Its camera controls and processing paths are selected according to device capabilities rather than promising features that a sensor or encoder cannot provide.
 
 ## Version and installation
 
-**1.7-pro-en-pt-fix1** (internal version 8), Android 10 / API 29 or later, target API 36. The test APK in GitHub Releases is an independently identified film-test build, `io.github.feliperosa35_create.kitsu.paperlab.filme`, with the display name Kitsu. It is not the production package `io.github.feliperosa35_create.kitsu`.
+**1.8.0-en-pt-update-test** (internal version 9), Android 10 / API 29 or later, target API 36. The test APK in GitHub Releases is an independently identified film-test build, `io.github.feliperosa35_create.kitsu.paperlab.filme.updater`, with display name Kitsu. It coexists with the Fix 1 test package and does not replace it. It is not the production package `io.github.feliperosa35_create.kitsu`.
 
 The APK contains arm64-v8a, armeabi-v7a, x86_64 and x86 Rust libraries. Android requires the same signature to update an existing package. This build is signed with a local debug key, not the owner's production signing key; if signatures differ, keep your media backed up and do not uninstall an existing app just to force an update. Only install from a trusted source.
 
@@ -45,16 +45,20 @@ The available camera modes come from Camera2 characteristics, stream configurati
 
 On a POCO C65-class device, begin with SDR, 1080p/30 or 24 fps, H.264, then enable one optional processor at a time. No physical compatibility certification is claimed for this build. Check actual video duration, final frame, movement, sound and gallery publication.
 
+## Updates
+
+Open camera Options → Update. A manual check queries public GitHub Releases; automatic checking is optional (at most once per 24 hours, only while the camera is idle). Version codes, package IDs, signing-certificate fingerprints, release channel and GitHub-reported APK SHA-256 must match. The app opens the official release page only when requested and does not silently install APKs. Testing and stable releases are separated; see [production signing instructions](LEIA-ME_PUBLICAR.md). Production 1.8.0 has versionCode 100 and requires the maintainer’s own key.
+
 ## Privacy
 
-The app declares CAMERA and RECORD_AUDIO, not an INTERNET permission in its source manifest. Media is published through Android MediaStore, and settings are stored locally. The gallery can share selected files via Android's chooser. Optional system services (such as downloadable fonts and speech recognition) are subject to their provider's behavior. Sharing sends content to the user's selected app. No claim is made about third-party system-service data practices.
+The app declares CAMERA, RECORD_AUDIO and INTERNET. INTERNET is used by the read-only update checker to contact public GitHub releases over HTTPS; the checker does not upload media, accounts, diagnostic data or device identifiers. Automatic checks can be disabled and downloads are initiated by the user. Media is published through Android MediaStore, and settings are stored locally. The gallery can share selected files via Android's chooser. Optional system services (such as downloadable fonts and speech recognition) are subject to their provider's behavior. Sharing sends content to the user's selected app. No claim is made about third-party system-service data practices.
 
 ## Building from source
 
 Install Android SDK 36, Android build tools, a compatible JDK (17 or later), and use the included Gradle wrapper. Build the same film-test variant with the bundled native libraries:
 
 ```sh
-./gradlew -PpaperLab -PfilmTest -Prust=false :app:assembleDebug
+./gradlew -PpaperLab -PfilmTest -PupdateLab -Prust=false :app:assembleDebug
 ```
 
 On Windows use `gradlew.bat`. Output: `app/build/outputs/apk/debug/app-debug.apk`.
@@ -74,7 +78,7 @@ For native builds install Rust, rustup Android targets, NDK and cargo-ndk; use `
 
 ## Validation and roadmap
 
-This revision fixes an ICU regular-expression startup crash in the language switch, moves translation compilation out of Portuguese startup and adds a Portuguese fallback and ICU regression check. It retains the persistent touch language switch, neutral analog preset names, refreshed native binaries, bilingual documentation and license inventories. Native unit tests: 60 passed, 4 intentionally ignored. Fix 1: three Kotlin translation catalog tests passed and 159 generated ICU regular-expression templates were verified on the host. Android unit-test sources compile; the Robolectric runtime could not be downloaded in the build environment, so those tests were not executed successfully. No camera, audio, GPU or encoder was exercised on physical hardware. Test localization, camera capture, saving, rotation, gallery sharing and stabilization on real devices before publishing a stable release.
+This revision introduces the compatible GitHub update checker and local production signing script, and retains the fix for an ICU regular-expression startup crash in the language switch, moves translation compilation out of Portuguese startup and adds a Portuguese fallback and ICU regression check. It retains the persistent touch language switch, neutral analog preset names, refreshed native binaries, bilingual documentation and license inventories. Native unit tests from the prior native rebuild: 60 passed, 4 intentionally ignored. 1.8: six Kotlin update policy tests and three translation tests passed. Fix 1: three Kotlin translation catalog tests passed and 159 generated ICU regular-expression templates were verified on the host. Android unit-test sources compile; the Robolectric runtime could not be downloaded in the build environment, so those tests were not executed successfully. No camera, audio, GPU or encoder was exercised on physical hardware. Test localization, camera capture, saving, rotation, gallery sharing and stabilization on real devices before publishing a stable release.
 
 ## Credits and license
 

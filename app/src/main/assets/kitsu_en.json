@@ -1475,5 +1475,7 @@
   "Ajustar": "Adjust",
   "Perfil Pós": "Post profile",
   "Intensidade do visual de filme: 100% é o efeito completo e 0% deixa a imagem original.": "Film look intensity: 100% full effect and 0% original image.",
-  "sombras {0}%  luzes {1}%": "shadows {0}%  highlights {1}%"
+  "sombras {0}%  luzes {1}%": "shadows {0}%  highlights {1}%",
+  "Atualizações": "Updates",
+  "Verifica versões compatíveis no GitHub. O download é opcional e abre a página oficial.": "Checks compatible releases on GitHub. Downloading is optional and opens the official page."
 }

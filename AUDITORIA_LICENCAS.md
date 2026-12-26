@@ -1,3 +1,7 @@
+## Atualização 1.8 — conectividade
+
+O verificador de atualizações agora declara INTERNET e realiza consultas somente ao GitHub público por HTTPS; pode ser desligado. Veja PRIVACY.md. Não houve nova dependência externa, alteração de licença nem inclusão de chave privada. A tabela abaixo descreve a auditoria histórica da versão original, cuja declaração de permissões era anterior a este recurso.
+
 # Atualização da publicação (26/12/2026)
 
 O mantenedor escolheu explicitamente a licença MIT para o código próprio do Kitsu e autorizou a criação de repositório público. O arquivo LICENSE foi adicionado; os avisos e as licenças de terceiros foram preservados. A escolha não elimina as limitações de procedência, titularidade, marcas, ativos e patentes descritas nesta auditoria histórica do ZIP.

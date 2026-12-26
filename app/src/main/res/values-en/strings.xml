@@ -114,4 +114,25 @@
     <string name="ui_fbf753ed0cdb" formatted="false">Focus</string>
     <string name="ui_feb35e5591ad" formatted="false">Tap to lock focus</string>
     <string name="language_code">EN</string>
+    <string name="update_short">Update</string>
+    <string name="update_short_available">Update •</string>
+    <string name="update_title">Updates</string>
+    <string name="update_available">Update available</string>
+    <string name="update_busy">Wait for capture to finish.</string>
+    <string name="update_auto">Check automatically (once a day)</string>
+    <string name="update_check">Check now</string>
+    <string name="update_download">Open on GitHub</string>
+    <string name="update_close">Close</string>
+    <string name="update_browser_error">Could not open a web browser.</string>
+    <string name="update_installed">Installed: %1$s (code %2$d)</string>
+    <string name="update_stable">Stable channel</string>
+    <string name="update_testing">Test channel</string>
+    <string name="update_unsupported">This package has no compatible update channel.</string>
+    <string name="update_checking">Checking GitHub…</string>
+    <string name="update_error">Could not check. Try again when connected.</string>
+    <string name="update_found">Compatible update: %1$s (code %2$d).</string>
+    <string name="update_none">No compatible update found.</string>
+    <string name="update_not_checked">Tap Check now.</string>
+    <string name="update_privacy">The check connects to GitHub. Kitsu sends no files, account or device identifier. Installation is optional.</string>
+    <string name="update_toast">Kitsu %1$s available. Open Options → Update.</string>
 </resources>

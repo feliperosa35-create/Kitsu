@@ -94,6 +94,7 @@ object HelpTexts {
         e("Temporizador", "Atrasa o início da foto ou da gravação para você entrar no quadro. Cada toque alterna: desligado, 3 s ou 10 s.", R.id.btnTimer)
         e("Focus peaking", "Pinta de cor as bordas que estão nítidas, para você conferir o foco antes e durante a gravação. Só aparece na tela, não vai para o arquivo.", R.id.toolPeak)
         e("Histograma", "Gráfico da luz da imagem: esquerda = sombras, direita = luzes. Se o gráfico encosta na direita, partes da cena estão estouradas (brancas demais).", R.id.toolHist)
+        e("Atualizações", "Verifica versões compatíveis no GitHub. O download é opcional e abre a página oficial.", R.id.btnUpdate)
         e("Travar controles", "Trava os campos do painel de ajustes para você não mudar nada sem querer durante a gravação. Toque de novo para liberar.", R.id.btnLock)
         e("Galeria", "Toque para rever as capturas do Kitsu. Em Recentes, filtre fotos ou vídeos. Segure uma miniatura para selecionar e compartilhar.", R.id.btnGallery)
         e("Obturador", "Tira uma foto ou inicia e encerra a gravação, conforme a opção escolhida no topo.", R.id.btnRec)

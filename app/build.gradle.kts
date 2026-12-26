@@ -14,15 +14,15 @@ android {
         targetSdk = 36
         versionCode = when {
             project.hasProperty("kncsLab") -> 10
-            project.hasProperty("paperLab") && project.hasProperty("filmTest") -> 8
+            project.hasProperty("paperLab") && project.hasProperty("filmTest") -> 9
             project.hasProperty("paperLab") -> 6
             project.findProperty("retinalLab") == "true" -> 6
             project.findProperty("klogLab") == "true" -> 3
             project.hasProperty("eisLab") -> 6
             project.hasProperty("liveLutLab") -> 4
-            else -> 1
+            else -> 100
         }
-        versionName = if (project.hasProperty("paperLab") && project.hasProperty("filmTest")) "1.7" else "1.0.0-steady2.1"
+        versionName = if (project.hasProperty("paperLab") && project.hasProperty("filmTest")) "1.8.0" else if (project.hasProperty("kncsLab") || project.hasProperty("paperLab") || project.hasProperty("eisLab") || project.hasProperty("liveLutLab") || project.findProperty("retinalLab")=="true" || project.findProperty("klogLab")=="true") "1.0.0-steady2.1" else "1.8.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -35,7 +35,7 @@ android {
     val ksFile = rootProject.file("keystore.properties")
     val ksProps = Properties().apply { if (ksFile.isFile) ksFile.inputStream().use { load(it) } }
     signingConfigs {
-        if (ksFile.isFile) {
+        if (ksFile.isFile && !project.hasProperty("signExternally")) {
             create("upload") {
                 storeFile = rootProject.file(ksProps.getProperty("storeFile"))
                 storePassword = ksProps.getProperty("storePassword")
@@ -52,8 +52,8 @@ android {
             } else if (project.hasProperty("paperLab")) {
                 isDebuggable = false
                 val filmTest = project.hasProperty("filmTest")
-                applicationIdSuffix = if (filmTest) ".paperlab.filme" else ".paperlab"
-                if (filmTest) versionNameSuffix = "-pro-en-pt-fix1" else versionNameSuffix = "-paper.6"
+                applicationIdSuffix = if (filmTest && project.hasProperty("updateLab")) ".paperlab.filme.updater" else if (filmTest) ".paperlab.filme" else ".paperlab"
+                if (filmTest) versionNameSuffix = "-en-pt-update-test" else versionNameSuffix = "-paper.6"
             } else if (project.hasProperty("eisLab")) {
                 applicationIdSuffix = ".eislab"
                 versionNameSuffix = "-selfie3.0-eis1-steadyplus"

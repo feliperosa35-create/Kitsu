@@ -94,6 +94,7 @@
       <ImageButton android:id="@+id/toolHist" android:layout_width="0dp" android:layout_height="48dp" android:background="@drawable/tab_bg" android:contentDescription="@string/ui_17c1e0ededbb" android:padding="8dp" android:src="@drawable/ic_hist" app:tint="@color/ice_ink" android:layout_weight="1" />
     </LinearLayout>
     <LinearLayout android:layout_width="0dp" android:layout_height="match_parent" android:gravity="center" android:layout_weight="1" android:id="@+id/guardTools">
+      <TextView android:id="@+id/btnUpdate" android:layout_width="0dp" android:layout_height="48dp" android:layout_weight="1" android:background="@drawable/tab_bg" android:gravity="center" android:text="@string/update_short" android:textColor="@color/ice_ink" android:contentDescription="@string/update_title" android:textSize="11sp" android:paddingHorizontal="2dp" android:maxLines="1" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="8sp" android:autoSizeMaxTextSize="11sp" android:autoSizeStepGranularity="1sp" android:clickable="true" android:focusable="true" />
       <ImageButton android:id="@+id/btnLock" android:layout_width="0dp" android:layout_height="48dp" android:background="@drawable/tab_bg" android:contentDescription="@string/ui_a3616583fa4a" android:padding="8dp" android:scaleType="centerInside" android:src="@drawable/ic_lock_open" app:tint="@color/ice_ink" android:layout_weight="1" />
     </LinearLayout>
   </LinearLayout>

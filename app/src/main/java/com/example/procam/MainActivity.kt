@@ -39,6 +39,7 @@ class MainActivity : AppCompatActivity() {
 
     internal lateinit var texture: TextureView
     internal lateinit var film: FilmView // preview do modo Analógico (shader de filme)
+    internal val updates by lazy { UpdateController(this) }
     internal val videoStab = VideoStabilization(this)
     internal val postProfile = PostProfile(this)
     internal val calibration = SteadyCalibration(this)
@@ -451,6 +452,7 @@ class MainActivity : AppCompatActivity() {
         bindViews()
         setupControls()
         setupModernUx(savedInstanceState)
+        updates.setup()
         restoreState(savedInstanceState)
         setupNewUi()
         btnSun.setOnClickListener { applySunMode() }
@@ -506,6 +508,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        updates.destroy()
         filmPanel?.releaseEditor()
         super.onDestroy()
     }
@@ -908,9 +911,11 @@ class MainActivity : AppCompatActivity() {
         }
         refreshGalleryThumb()
         if (voiceOn) voice.start()
+        updates.resume()
     }
 
     override fun onPause() {
+        updates.pause()
         clearKncsCompare()
         steadyResumed = false
         calibration.cancel(false)
