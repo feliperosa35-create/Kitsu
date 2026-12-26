@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/nouveauOverlay" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_gravity="top|center_horizontal" android:clickable="false" android:focusable="false">
+  <!-- Grão extra do visor DESATIVADO (gone): o grão do filme vem do shader. Para religar, troque gone por visible. -->
+  <com.example.procam.GrainView android:id="@+id/grainOverlay" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone"/>
+  <FrameLayout android:id="@+id/filigreeFrame" android:visibility="gone" android:layout_width="match_parent" android:layout_height="match_parent" android:paddingStart="14dp" android:paddingEnd="14dp">
+    <ImageView android:id="@+id/filigreeTL" android:layout_width="64dp" android:layout_height="64dp" android:layout_gravity="top|start" android:layout_marginTop="3dp" android:alpha="0.80" android:importantForAccessibility="no" android:src="@drawable/filigree_tl"/>
+    <ImageView android:id="@+id/filigreeTR" android:layout_width="64dp" android:layout_height="64dp" android:layout_gravity="top|end" android:layout_marginTop="3dp" android:alpha="0.80" android:importantForAccessibility="no" android:src="@drawable/filigree_tr"/>
+    <ImageView android:id="@+id/filigreeBL" android:layout_width="56dp" android:layout_height="56dp" android:layout_gravity="bottom|start" android:layout_marginBottom="300dp" android:alpha="0.70" android:importantForAccessibility="no" android:src="@drawable/filigree_bl"/>
+    <ImageView android:id="@+id/filigreeBR" android:layout_width="56dp" android:layout_height="56dp" android:layout_gravity="bottom|end" android:layout_marginBottom="300dp" android:alpha="0.70" android:importantForAccessibility="no" android:src="@drawable/filigree_br"/>
+  </FrameLayout>
+</FrameLayout>

@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_0085ce04a077" formatted="false">Ajuda</string>
+    <string name="ui_03e7e13eebbe" formatted="false">Vídeo</string>
+    <string name="ui_0802ba7951e8" formatted="false">Frequência da rede elétrica</string>
+    <string name="ui_0f23e2edc17e" formatted="false">Tirar foto</string>
+    <string name="ui_12c016967632" formatted="false">Foco manual</string>
+    <string name="ui_17c1e0ededbb" formatted="false">Histograma</string>
+    <string name="ui_1c0c269e6a5a" formatted="false">Executar A/B</string>
+    <string name="ui_1edaef474dd3" formatted="false">Ferramentas</string>
+    <string name="ui_20147334abe8" formatted="false">Exposição</string>
+    <string name="ui_26a779904306" formatted="false">COR</string>
+    <string name="ui_2951b9babe6e" formatted="false">K-Log · vídeo SDR</string>
+    <string name="ui_2b29adab3a92" formatted="false">Zerar</string>
+    <string name="ui_2d7e628c7b32" formatted="false">Nitidez</string>
+    <string name="ui_2de7e8147023" formatted="false">Marque dois pontos e use Executar A/B para mover o foco.</string>
+    <string name="ui_30afb759cdf6" formatted="false">Redução de ruído</string>
+    <string name="ui_350436c58856" formatted="false">Toque na imagem antes de ligar para escolher o ponto ampliado. Dá para continuar tocando para focar.</string>
+    <string name="ui_3aa7a33b3979" formatted="false">Proporção</string>
+    <string name="ui_450cbb140eb0" formatted="false">Força automática (mede o ruído da foto)</string>
+    <string name="ui_492ecda0c25c" formatted="false">Microfone</string>
+    <string name="ui_497b55fd7334" formatted="false">GRAVAÇÃO</string>
+    <string name="ui_4b6ef9f5a58b" formatted="false">Forçar fps</string>
+    <string name="ui_4c8df52c061d" formatted="false">Opções</string>
+    <string name="ui_4c949f74f68e" formatted="false">Cor Kitsu</string>
+    <string name="ui_4fb08163157c" formatted="false">Lupa de foco (amplia o preview)</string>
+    <string name="ui_50ca06aeb1b5" formatted="false">Medidor de nível (dBFS)</string>
+    <string name="ui_50d1eb454ca2" formatted="false">Anti-flicker (luz de rede, LED, fluorescente)</string>
+    <string name="ui_50fdf031e902" formatted="false">AVANÇADO</string>
+    <string name="ui_511adedcdc35" formatted="false">Estabilização · Desligada</string>
+    <string name="ui_54a83df6eb90" formatted="false">Áudio</string>
+    <string name="ui_55922a321755" formatted="false">Limitador (protege em -1 dBFS)</string>
+    <string name="ui_5649405b733f" formatted="false">Detectar rostos</string>
+    <string name="ui_570a51145188" formatted="false">Bitrate do áudio (AAC)</string>
+    <string name="ui_575d36c29111" formatted="false">Lente</string>
+    <string name="ui_5f86be3deae7" formatted="false">Canais</string>
+    <string name="ui_62037d43904a" formatted="false">Cor</string>
+    <string name="ui_64ad4e4e1219" formatted="false">Luz</string>
+    <string name="ui_65bf67696ea7" formatted="false">Formato da foto</string>
+    <string name="ui_66579a4467d0" formatted="false">Faixa de cor</string>
+    <string name="ui_6aca274f1512" formatted="false">Estabilização de imagem</string>
+    <string name="ui_6c8a6ca8cf82" formatted="false">Perfil (8-bit)</string>
+    <string name="ui_6c98c9ada230" formatted="false">FOTO</string>
+    <string name="ui_6ff8cc295fb4" formatted="false">No modo Foto, segure o celular na vertical. Compare a luz nos dois lados do rosto. Se aparecer a guia central, alinhe o rosto ao oval.</string>
+    <string name="ui_70aca7c72597" formatted="false">Quadros por segundo</string>
+    <string name="ui_7489a08cd84b" formatted="false">Modo sol (alto contraste para luz forte)</string>
+    <string name="ui_751ad7779278" formatted="false">Selfie clássica</string>
+    <string name="ui_763b330fc3f9" formatted="false">Corte de graves (vento e ruído de manuseio)</string>
+    <string name="ui_793542424ea1" formatted="false">Perfil de imagem</string>
+    <string name="ui_7c78afcd84aa" formatted="false">Resolução</string>
+    <string name="ui_7dce3ee58e5b" formatted="false">Temporizador</string>
+    <string name="ui_802a5e119e7d" formatted="false">Gravar</string>
+    <string name="ui_83433ed29ca1" formatted="false">Baixa luz</string>
+    <string name="ui_8603b39f87d1" formatted="false">ÁUDIO</string>
+    <string name="ui_87f47c78b264" formatted="false">Valem na gravação padrão e na avançada. “Bruto” desliga o controle automático de ganho do aparelho.</string>
+    <string name="ui_88107dc663c4" formatted="false">Guias</string>
+    <string name="ui_9411c0f41201" formatted="false">Marcar A</string>
+    <string name="ui_958ee0074b2d" formatted="false">OIS para fotos</string>
+    <string name="ui_964de414da4a" formatted="false">Áudio sem processamento</string>
+    <string name="ui_96c515c46bc8" formatted="false">Ampliação</string>
+    <string name="ui_96dcc168d827" formatted="false">Galeria</string>
+    <string name="ui_97234f562d27" formatted="false">Virar câmera</string>
+    <string name="ui_9751f876e9e7" formatted="false">Ajustes</string>
+    <string name="ui_98011d31545c" formatted="false">Exposição automática · reservar 1 EV nas altas luzes</string>
+    <string name="ui_98d719429df4" formatted="false">Fidelidade à LUT importada</string>
+    <string name="ui_98e525ad3dc5" formatted="false">Fechar configurações</string>
+    <string name="ui_9d633312d0a0" formatted="false">Liga ao abrir esta aba, fora da gravação. Evite picos acima de -6 dBFS (barra vermelha).</string>
+    <string name="ui_9eef25343ea7" formatted="false">INFORMAÇÕES</string>
+    <string name="ui_9f51f11cc4b1" formatted="false">Fidelidade ignora a curva e a matriz KNCS ao usar uma LUT importada. A conversão escolhida continua ativa.</string>
+    <string name="ui_a010eeef56c1" formatted="false">CAPTURA</string>
+    <string name="ui_a10d34ffbe37" formatted="false">Kitsu, abrir recursos de câmera</string>
+    <string name="ui_a22185905f0b" formatted="false">Intensidade do filme</string>
+    <string name="ui_a3616583fa4a" formatted="false">Travar controles</string>
+    <string name="ui_a4eb0bae1704" formatted="false">Travar exposição (AE)</string>
+    <string name="ui_a677826d5132" formatted="false">Limpar visualização</string>
+    <string name="ui_a728d804cb22" formatted="false">Forçar resolução</string>
+    <string name="ui_a7474454994d" formatted="false">Modo e ajuste fino</string>
+    <string name="ui_ae1d453b4519" formatted="false">Cor global · foto e vídeo SDR</string>
+    <string name="ui_b233afc6e9cc" formatted="false">Zebra (altas luzes)</string>
+    <string name="ui_b31b0bd0d65c" formatted="false">Shutter em ângulo (padrão do cinema: 180°)</string>
+    <string name="ui_b3f3a70efb81" formatted="false">FERRAMENTAS</string>
+    <string name="ui_b6313ed5a361" formatted="false">Intervalo de quadros I (GOP)</string>
+    <string name="ui_b79096b81a38" formatted="false">Kitsu Light Meter · Retrato</string>
+    <string name="ui_b861c58e9980" formatted="false">Usar ângulo de obturador (liga a exposição manual)</string>
+    <string name="ui_bb94eb09d2d7" formatted="false">Taxa de amostragem</string>
+    <string name="ui_bdbd2c76263a" formatted="false">Fonte do sinal</string>
+    <string name="ui_bfd2b57c03b7" formatted="false">Modo de bitrate</string>
+    <string name="ui_c368eaf49440" formatted="false">No K-Log, simula Rec.709 só no visor. A prévia RAW usa a imagem processada da câmera.</string>
+    <string name="ui_c6cb618324ce" formatted="false">Foco A/B</string>
+    <string name="ui_c6f67d004810" formatted="false">FOCO</string>
+    <string name="ui_c9e9a63b3dba" formatted="false">Faixa dinâmica</string>
+    <string name="ui_cbea689524fa" formatted="false">Foto com a câmera frontal</string>
+    <string name="ui_d0974332a87b" formatted="false">EXPOSIÇÃO</string>
+    <string name="ui_d3c534cf041c" formatted="false">Comparar no visor</string>
+    <string name="ui_d4a71033dde1" formatted="false">O shutter é recalculado pela taxa de quadros. Com anti-flicker ele fica em múltiplos de 1/(2 × frequência) e a antibanding é fixada em 50 ou 60 Hz.</string>
+    <string name="ui_d94ecf61b25d" formatted="false">VÍDEO</string>
+    <string name="ui_dbcf4f737c89" formatted="false">Filtros</string>
+    <string name="ui_dd2bba9e8b45" formatted="false">Calibrar cinza 18%</string>
+    <string name="ui_df5d46647631" formatted="false">Sol</string>
+    <string name="ui_e03366fd86d2" formatted="false">Painel ao vivo</string>
+    <string name="ui_e0e8ba9a498d" formatted="false">Avançado</string>
+    <string name="ui_e4507a2653d7" formatted="false">Monitoramento pelo fone</string>
+    <string name="ui_e5a2f15bd14a" formatted="false">Correção da prévia · Flat ou K-Log</string>
+    <string name="ui_e6085e66f22c" formatted="false">Medir resposta da lente · 5 exposições</string>
+    <string name="ui_f2973cafafda" formatted="false">Outros codecs (AV1, VP9, APV)</string>
+    <string name="ui_f3009637fb4f" formatted="false">Usar codificador avançado (MediaCodec)</string>
+    <string name="ui_f33b36fd6406" formatted="false">Executar focus pull</string>
+    <string name="ui_f458566e026c" formatted="false">Medir cartão 18% · alvo de 42%</string>
+    <string name="ui_f4f3336adaa5" formatted="false">Toque na imagem: foca e trava até o próximo toque. Toque longo: volta ao automático.</string>
+    <string name="ui_f59200e1db8c" formatted="false">Ganho, corte de graves, limitador e monitoramento exigem a Gravação avançada (aba Avançado). O medidor mostra o sinal já com esses ajustes.</string>
+    <string name="ui_f76787d763f7" formatted="false">Marcar B</string>
+    <string name="ui_f80057fa3442" formatted="false">Padrão de cor</string>
+    <string name="ui_f82a7b614758" formatted="false">Aceleração suave</string>
+    <string name="ui_fbf753ed0cdb" formatted="false">Foco</string>
+    <string name="ui_feb35e5591ad" formatted="false">Toque trava o foco</string>
+    <string name="language_code">PT</string>
+</resources>

@@ -1,0 +1,13 @@
+native/foxycore/target/
+
+# --- segredos e builds (NUNCA versionar a chave) ---
+keystore.properties
+*.jks
+*.keystore
+local.properties
+.gradle/
+build/
+app/build/
+.idea/
+*.aab
+*.apk

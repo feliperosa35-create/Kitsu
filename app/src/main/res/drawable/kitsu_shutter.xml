@@ -1,0 +1,9 @@
+<animated-selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@+id/kitsu_recording_pose" android:state_activated="true"
+        android:drawable="@drawable/kitsu_shutter_recording" />
+    <item android:id="@+id/kitsu_rest_pose" android:drawable="@drawable/kitsu_shutter_rest" />
+    <transition android:fromId="@id/kitsu_rest_pose" android:toId="@id/kitsu_recording_pose"
+        android:drawable="@drawable/kitsu_shutter_rise_motion" />
+    <transition android:fromId="@id/kitsu_recording_pose" android:toId="@id/kitsu_rest_pose"
+        android:drawable="@drawable/kitsu_shutter_rest_motion" />
+</animated-selector>

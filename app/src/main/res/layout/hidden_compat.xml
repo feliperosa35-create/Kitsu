@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Views antigas mantidas invisíveis para não quebrar o MainActivity atual.
+     O novo UX usa btnRec, btnLock, etc. O botão Sol fica reservado para compatibilidade. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp"
+    android:layout_height="0dp"
+    android:visibility="gone"
+    android:orientation="horizontal">
+
+    <Button android:id="@+id/btnSun"
+        style="@style/PC.Btn.Tool"
+        android:layout_width="1dp" android:layout_height="1dp"
+        android:text="@string/ui_df5d46647631" />
+
+</LinearLayout>

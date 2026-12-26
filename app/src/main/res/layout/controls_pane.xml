@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/controlsPane" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="62dp" android:gravity="center_vertical" android:paddingStart="20dp" android:paddingEnd="8dp" android:paddingTop="4dp">
+    <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:id="@+id/sheetHeading" android:text="@string/ui_9751f876e9e7" android:textSize="36sp" android:fontFamily="serif" android:textStyle="italic" android:textColor="@color/text_primary" android:accessibilityHeading="true" android:letterSpacing="-0.04" android:includeFontPadding="false" android:singleLine="true" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="22sp" android:autoSizeMaxTextSize="36sp" android:autoSizeStepGranularity="1sp"/>
+    <ImageButton android:layout_width="48dp" android:layout_height="48dp" android:id="@+id/closeSheet" android:background="@drawable/paper_key" android:src="@drawable/ic_close_sheet" android:contentDescription="@string/ui_98e525ad3dc5"/>
+  </LinearLayout>
+  <HorizontalScrollView android:id="@+id/tabScroll" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:layout_marginEnd="4dp" android:layout_marginTop="0dp" android:layout_marginBottom="8dp" android:scrollbars="none" android:overScrollMode="never" android:requiresFadingEdge="horizontal" android:fadingEdgeLength="8dp">
+    <include layout="@layout/tabs"/>
+  </HorizontalScrollView>
+  <ScrollView android:id="@+id/contentScroll" android:layout_width="match_parent" android:layout_height="300dp" android:visibility="gone" android:clipToPadding="false" android:paddingStart="20dp" android:paddingEnd="20dp" android:paddingTop="10dp" android:paddingBottom="24dp">
+    <include layout="@layout/controls"/>
+  </ScrollView>
+  <!-- Resumo compacto da gravação -->
+  <TextView android:id="@+id/tvStatus" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center" android:paddingTop="14dp" android:paddingBottom="4dp" android:paddingStart="16dp" android:paddingEnd="16dp" android:maxLines="1" android:ellipsize="end" android:text="●" android:textColor="@color/text_hint" android:textSize="11sp" android:fontFamily="@font/plus_jakarta_sans" android:fontFeatureSettings="tnum"/>
+</LinearLayout>

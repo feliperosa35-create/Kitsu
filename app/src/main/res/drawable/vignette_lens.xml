@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- vinheta de lente estática (sem animação, sem blend): barata para a GPU -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:type="radial" android:gradientRadius="140%p" android:centerX="0.5" android:centerY="0.5" android:startColor="#00070A0D" android:centerColor="#00070A0D" android:endColor="#99070A0D" />
+</shape>

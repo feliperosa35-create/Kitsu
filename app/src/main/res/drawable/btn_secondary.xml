@@ -1,0 +1,4 @@
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="@color/ice_press"><item><selector>
+    <item android:state_selected="true" android:drawable="@drawable/tab_bg"/>
+    <item android:drawable="@drawable/paper_rule"/>
+</selector></item></ripple>

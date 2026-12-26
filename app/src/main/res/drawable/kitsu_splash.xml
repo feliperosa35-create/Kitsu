@@ -1,0 +1,35 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="288dp" android:height="288dp"
+    android:viewportWidth="100" android:viewportHeight="100">
+    <group android:scaleX="0.53" android:scaleY="0.53"
+        android:translateX="23" android:translateY="15.7">
+        <group>
+            <clip-path android:name="lensClearance" android:pathData="M0,0 L100,0 L100,100 L0,100 Z M73,33 A22,22 0,1 0,29,33 A22,22 0,1 0,73,33 Z" />
+            <path android:name="fox" android:fillColor="@color/ice_white" android:fillType="evenOdd" android:pathData="M14,80 C6,78 7,67 17,62 C30,53 42,55 57,62 C60,63 62,65 64,66 C62,63 61,60 60,56 C66,60 69,60 73,61 C72,59 72,57 71,54 C78,58 81,63 82,66 C86,72 89,73 94,73 C94,78 91,81 86,82 C81,81 79,79 73,80 C71,81 70,83 68,85 C56,85 48,79 41,76 C30,70 23,74 14,80 Z M77,68 C81,67 84,69 86,72 C82,73 79,71 77,68 Z" />
+            <path android:name="tail" android:fillColor="@color/ice_white" android:pathData="M13,80 C17,91 33,93 46,90 C59,89 65,90 71,92 C68,87 63,84 57,82 C44,73 32,72 23,75 C18,76 15,79 13,80 C13,80 13,80 13,80 Z" />
+        </group>
+        <group android:name="iris" android:translateY="0">
+            <group android:pivotX="51" android:pivotY="33" android:rotation="0">
+                <path android:fillColor="@color/ice_white" android:pathData="M53.09,13.11 A20,20 0,0 1,67.18,21.24 L49.75,25.10 L44.29,28.64 Z" />
+            </group>
+            <group android:pivotX="51" android:pivotY="33" android:rotation="60">
+                <path android:fillColor="@color/ice_white" android:pathData="M53.09,13.11 A20,20 0,0 1,67.18,21.24 L49.75,25.10 L44.29,28.64 Z" />
+            </group>
+            <group android:pivotX="51" android:pivotY="33" android:rotation="120">
+                <path android:fillColor="@color/ice_white" android:pathData="M53.09,13.11 A20,20 0,0 1,67.18,21.24 L49.75,25.10 L44.29,28.64 Z" />
+            </group>
+            <group android:pivotX="51" android:pivotY="33" android:rotation="180">
+                <path android:fillColor="@color/ice_white" android:pathData="M53.09,13.11 A20,20 0,0 1,67.18,21.24 L49.75,25.10 L44.29,28.64 Z" />
+            </group>
+            <group android:pivotX="51" android:pivotY="33" android:rotation="240">
+                <path android:fillColor="@color/ice_white" android:pathData="M53.09,13.11 A20,20 0,0 1,67.18,21.24 L49.75,25.10 L44.29,28.64 Z" />
+            </group>
+            <group android:pivotX="51" android:pivotY="33" android:rotation="300">
+                <path android:fillColor="@color/ice_white" android:pathData="M53.09,13.11 A20,20 0,0 1,67.18,21.24 L49.75,25.10 L44.29,28.64 Z" />
+            </group>
+        </group>
+    </group>
+    <group android:scaleX="0.72" android:scaleY="0.72" android:translateX="33.25" android:translateY="67.5">
+        <path android:fillColor="@color/ice_white" android:pathData="M0,0 H2.6 V5.4 L8.6,0 H12 L5.8,6 L12.2,13 H8.8 L2.6,6.6 V13 H0 Z M14,4 H16.6 V13 H14 Z M14,0 H16.6 V2.5 H14 Z M20,1.5 H22.5 V4 H25.5 V6 H22.5 V9.5 Q22.5,11.3 24,11.3 H25.5 V13 H23.6 Q20,13 20,9.7 V6 H18.3 V4 H20 Z M27,11.4 L28.4,9.9 Q29.7,11.2 31.6,11.2 Q33,11.2 33,10.3 Q33,9.7 31.2,9.4 Q27.4,8.9 27.4,6.7 Q27.4,3.8 31.3,3.8 Q33.6,3.8 35.3,5.1 L34.1,6.7 Q32.8,5.7 31.3,5.7 Q29.8,5.7 29.8,6.5 Q29.8,7.2 31.7,7.5 Q35.4,8 35.4,10.3 Q35.4,13.2 31.5,13.2 Q28.8,13.2 27,11.4 Z M37.5,4 H40 V9 Q40,11.1 41.9,11.1 Q44,11.1 44,8.9 V4 H46.5 V13 H44 V11.9 Q43,13.2 41,13.2 Q37.5,13.2 37.5,9.5 Z" />
+    </group>
+</vector>

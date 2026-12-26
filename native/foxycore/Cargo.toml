@@ -1,0 +1,18 @@
+[package]
+name = "foxycore"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+# cdylib = libfoxycore.so para o Android; rlib para testes/benchmark no PC
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+jni = "0.21"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true
+# panic = "unwind" (padrão): o JNI usa catch_unwind e devolve false, o Kotlin cai no caminho antigo

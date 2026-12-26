@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- o layout horizontal foi removido; o id continua existindo para o código que o consulta (sempre nulo) -->
+    <item name="sidePane" type="id" />
+    <item name="controlHelp" type="id" />
+    <item name="helpCompositionGrid" type="id" />
+</resources>

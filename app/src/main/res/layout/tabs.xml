@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingStart="4dp" android:paddingEnd="4dp" android:paddingTop="4dp" android:paddingBottom="4dp">
+  <TextView android:id="@+id/hdrVideo" style="@style/PC.Tab" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/ui_03e7e13eebbe"/>
+  <TextView android:id="@+id/hdrExp" style="@style/PC.Tab" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/ui_20147334abe8"/>
+  <TextView android:id="@+id/hdrFoco" style="@style/PC.Tab" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/ui_fbf753ed0cdb"/>
+  <TextView android:id="@+id/hdrCor" style="@style/PC.Tab" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/ui_62037d43904a"/>
+  <TextView android:id="@+id/hdrAudio" style="@style/PC.Tab" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/ui_54a83df6eb90"/>
+  <TextView android:id="@+id/hdrFerr" style="@style/PC.Tab" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/ui_1edaef474dd3"/>
+  <TextView android:id="@+id/hdrAdv" style="@style/PC.Tab" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/ui_e0e8ba9a498d"/>
+  <TextView android:id="@+id/hdrInfo" style="@style/PC.Tab" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Info"/>
+</LinearLayout>

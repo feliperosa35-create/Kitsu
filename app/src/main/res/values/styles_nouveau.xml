@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Cormorant Garamond: wordmark, títulos, modos -->
+    <style name="PC.Editorial" parent="">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textColor">@color/ice_white</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:shadowColor">#C7090D10</item>
+        <item name="android:shadowDy">1</item>
+        <item name="android:shadowRadius">4</item>
+    </style>
+    <!-- JetBrains Mono: telemetria (res/fps, ISO, EV, histograma) -->
+    <style name="PC.Mono.Hud" parent="">
+        <item name="android:fontFamily">@font/jetbrains_mono</item>
+        <item name="android:textColor">@color/ice_dim</item>
+        <item name="android:textSize">10sp</item>
+        <item name="android:letterSpacing">0.02</item>
+    </style>
+</resources>

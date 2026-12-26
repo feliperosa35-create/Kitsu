@@ -1,0 +1,7 @@
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android"
+    android:propertyName="pathData"
+    android:valueType="pathType"
+    android:valueFrom="M14,80 C6,78 7,67 17,62 C30,53 42,55 57,62 C60,63 62,65 64,66 C62,63 61,60 60,56 C66,60 69,60 73,61 C72,59 72,57 71,54 C78,58 81,63 82,66 C86,72 89,73 94,73 C94,78 91,81 86,82 C81,81 79,79 73,80 C71,81 70,83 68,85 C56,85 48,79 41,76 C30,70 23,74 14,80 Z M77,68 C81,67 84,69 86,72 C82,73 79,71 77,68 Z"
+    android:valueTo="M24,75 C11,70 9,57 14,49 C20,39 26,30 34,28 C34,28 36,28 38,26 C32,24 29,19 27,13 C33,17 39,19 44,20 C41,18 39,14 38,10 C47,15 52,20 55,25 C61,28 61,31 67,32 C70,34 72,34 75,34 C74,39 70,42 63,42 C57,41 51,39 46,40 C34,44 34,49 29,55 C24,61 23,69 24,75 Z M50,29 C54,28 58,30 61,33 C57,34 53,32 50,29 Z"
+    android:interpolator="@android:interpolator/fast_out_slow_in"
+    android:duration="250" />

@@ -1,0 +1,7 @@
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/kitsu_shutter_recording">
+    <target android:name="fox" android:animation="@animator/kitsu_fox_rest" />
+    <target android:name="tail" android:animation="@animator/kitsu_tail_rest" />
+    <target android:name="iris" android:animation="@animator/kitsu_iris_rest" />
+    <target android:name="lensClearance" android:animation="@animator/kitsu_lens_clearance_rest" />
+</animated-vector>

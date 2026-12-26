@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="ui_0085ce04a077" formatted="false">Help</string>
+    <string name="ui_03e7e13eebbe" formatted="false">Video</string>
+    <string name="ui_0802ba7951e8" formatted="false">Mains frequency</string>
+    <string name="ui_0f23e2edc17e" formatted="false">Take photo</string>
+    <string name="ui_12c016967632" formatted="false">Manual focus</string>
+    <string name="ui_17c1e0ededbb" formatted="false">Histogram</string>
+    <string name="ui_1c0c269e6a5a" formatted="false">Run A/B</string>
+    <string name="ui_1edaef474dd3" formatted="false">Tools</string>
+    <string name="ui_20147334abe8" formatted="false">Exposure</string>
+    <string name="ui_26a779904306" formatted="false">COLOR</string>
+    <string name="ui_2951b9babe6e" formatted="false">K-Log · SDR video</string>
+    <string name="ui_2b29adab3a92" formatted="false">Reset</string>
+    <string name="ui_2d7e628c7b32" formatted="false">Sharpness</string>
+    <string name="ui_2de7e8147023" formatted="false">Mark two points and use Run A/B to move focus.</string>
+    <string name="ui_30afb759cdf6" formatted="false">Noise reduction</string>
+    <string name="ui_350436c58856" formatted="false">Tap image before enabling to choose magnified point. You can keep tapping to focus.</string>
+    <string name="ui_3aa7a33b3979" formatted="false">Aspect ratio</string>
+    <string name="ui_450cbb140eb0" formatted="false">Automatic strength (measures photo noise)</string>
+    <string name="ui_492ecda0c25c" formatted="false">Microphone</string>
+    <string name="ui_497b55fd7334" formatted="false">RECORDING</string>
+    <string name="ui_4b6ef9f5a58b" formatted="false">Force FPS</string>
+    <string name="ui_4c8df52c061d" formatted="false">Options</string>
+    <string name="ui_4c949f74f68e" formatted="false">Kitsu Color</string>
+    <string name="ui_4fb08163157c" formatted="false">Focus magnifier (magnifies preview)</string>
+    <string name="ui_50ca06aeb1b5" formatted="false">Level meter (dBFS)</string>
+    <string name="ui_50d1eb454ca2" formatted="false">Anti-flicker (mains lighting, LED, fluorescent)</string>
+    <string name="ui_50fdf031e902" formatted="false">ADVANCED</string>
+    <string name="ui_511adedcdc35" formatted="false">Stabilization · Off</string>
+    <string name="ui_54a83df6eb90" formatted="false">Audio</string>
+    <string name="ui_55922a321755" formatted="false">Limiter (protects at -1 dBFS)</string>
+    <string name="ui_5649405b733f" formatted="false">Detect faces</string>
+    <string name="ui_570a51145188" formatted="false">Audio bitrate (AAC)</string>
+    <string name="ui_575d36c29111" formatted="false">Lens</string>
+    <string name="ui_5f86be3deae7" formatted="false">Channels</string>
+    <string name="ui_62037d43904a" formatted="false">Color</string>
+    <string name="ui_64ad4e4e1219" formatted="false">Light</string>
+    <string name="ui_65bf67696ea7" formatted="false">Photo format</string>
+    <string name="ui_66579a4467d0" formatted="false">Color range</string>
+    <string name="ui_6aca274f1512" formatted="false">Image stabilization</string>
+    <string name="ui_6c8a6ca8cf82" formatted="false">Profile (8-bit)</string>
+    <string name="ui_6c98c9ada230" formatted="false">PHOTO</string>
+    <string name="ui_6ff8cc295fb4" formatted="false">In Photo mode, hold the phone vertically. Compare light on both sides of the face. If the center guide appears, align face with oval.</string>
+    <string name="ui_70aca7c72597" formatted="false">Frames per second</string>
+    <string name="ui_7489a08cd84b" formatted="false">Sun mode (high contrast for bright light)</string>
+    <string name="ui_751ad7779278" formatted="false">Classic selfie</string>
+    <string name="ui_763b330fc3f9" formatted="false">Low cut (wind and handling noise)</string>
+    <string name="ui_793542424ea1" formatted="false">Image profile</string>
+    <string name="ui_7c78afcd84aa" formatted="false">Resolution</string>
+    <string name="ui_7dce3ee58e5b" formatted="false">Timer</string>
+    <string name="ui_802a5e119e7d" formatted="false">Record</string>
+    <string name="ui_83433ed29ca1" formatted="false">Low light</string>
+    <string name="ui_8603b39f87d1" formatted="false">AUDIO</string>
+    <string name="ui_87f47c78b264" formatted="false">Applies to standard and advanced recording. “Raw” disables device automatic gain.</string>
+    <string name="ui_88107dc663c4" formatted="false">Guides</string>
+    <string name="ui_9411c0f41201" formatted="false">Mark A</string>
+    <string name="ui_958ee0074b2d" formatted="false">OIS for photos</string>
+    <string name="ui_964de414da4a" formatted="false">Unprocessed audio</string>
+    <string name="ui_96c515c46bc8" formatted="false">Magnification</string>
+    <string name="ui_96dcc168d827" formatted="false">Gallery</string>
+    <string name="ui_97234f562d27" formatted="false">Flip camera</string>
+    <string name="ui_9751f876e9e7" formatted="false">Settings</string>
+    <string name="ui_98011d31545c" formatted="false">Auto exposure · reserve 1 EV in highlights</string>
+    <string name="ui_98d719429df4" formatted="false">Imported LUT fidelity</string>
+    <string name="ui_98e525ad3dc5" formatted="false">Close settings</string>
+    <string name="ui_9d633312d0a0" formatted="false">Activates when opening this tab outside recording. Avoid peaks above -6 dBFS (red bar).</string>
+    <string name="ui_9eef25343ea7" formatted="false">INFORMATION</string>
+    <string name="ui_9f51f11cc4b1" formatted="false">Fidelity bypasses KNCS curve and matrix when using imported LUT. Selected conversion remains active.</string>
+    <string name="ui_a010eeef56c1" formatted="false">CAPTURE</string>
+    <string name="ui_a10d34ffbe37" formatted="false">Kitsu, open camera features</string>
+    <string name="ui_a22185905f0b" formatted="false">Film intensity</string>
+    <string name="ui_a3616583fa4a" formatted="false">Lock controls</string>
+    <string name="ui_a4eb0bae1704" formatted="false">Lock exposure (AE)</string>
+    <string name="ui_a677826d5132" formatted="false">Clean view</string>
+    <string name="ui_a728d804cb22" formatted="false">Force resolution</string>
+    <string name="ui_a7474454994d" formatted="false">Mode and fine tuning</string>
+    <string name="ui_ae1d453b4519" formatted="false">Global color · SDR photo and video</string>
+    <string name="ui_b233afc6e9cc" formatted="false">Zebra (highlights)</string>
+    <string name="ui_b31b0bd0d65c" formatted="false">Shutter angle (cinema default: 180°)</string>
+    <string name="ui_b3f3a70efb81" formatted="false">TOOLS</string>
+    <string name="ui_b6313ed5a361" formatted="false">I-frame interval (GOP)</string>
+    <string name="ui_b79096b81a38" formatted="false">Kitsu Light Meter · Portrait</string>
+    <string name="ui_b861c58e9980" formatted="false">Use shutter angle (enables manual exposure)</string>
+    <string name="ui_bb94eb09d2d7" formatted="false">Sample rate</string>
+    <string name="ui_bdbd2c76263a" formatted="false">Signal source</string>
+    <string name="ui_bfd2b57c03b7" formatted="false">Bitrate mode</string>
+    <string name="ui_c368eaf49440" formatted="false">In K-Log, simulates Rec.709 only in the viewfinder. RAW preview uses the processed camera image.</string>
+    <string name="ui_c6cb618324ce" formatted="false">A/B Focus</string>
+    <string name="ui_c6f67d004810" formatted="false">FOCUS</string>
+    <string name="ui_c9e9a63b3dba" formatted="false">Dynamic range</string>
+    <string name="ui_cbea689524fa" formatted="false">Photo with front camera</string>
+    <string name="ui_d0974332a87b" formatted="false">EXPOSURE</string>
+    <string name="ui_d3c534cf041c" formatted="false">Compare in viewfinder</string>
+    <string name="ui_d4a71033dde1" formatted="false">Shutter is recalculated from frame rate. Anti-flicker uses multiples of 1/(2 × frequency) and fixes antibanding to 50 or 60 Hz.</string>
+    <string name="ui_d94ecf61b25d" formatted="false">VIDEO</string>
+    <string name="ui_dbcf4f737c89" formatted="false">Filters</string>
+    <string name="ui_dd2bba9e8b45" formatted="false">Calibrate 18% gray</string>
+    <string name="ui_df5d46647631" formatted="false">Sun</string>
+    <string name="ui_e03366fd86d2" formatted="false">Live panel</string>
+    <string name="ui_e0e8ba9a498d" formatted="false">Advanced</string>
+    <string name="ui_e4507a2653d7" formatted="false">Headphone monitoring</string>
+    <string name="ui_e5a2f15bd14a" formatted="false">Preview correction · Flat or K-Log</string>
+    <string name="ui_e6085e66f22c" formatted="false">Measure lens response · 5 exposures</string>
+    <string name="ui_f2973cafafda" formatted="false">Other codecs (AV1, VP9, APV)</string>
+    <string name="ui_f3009637fb4f" formatted="false">Use advanced encoder (MediaCodec)</string>
+    <string name="ui_f33b36fd6406" formatted="false">Execute focus pull</string>
+    <string name="ui_f458566e026c" formatted="false">Measure 18% card · 42% target</string>
+    <string name="ui_f4f3336adaa5" formatted="false">Tap image to focus and lock until next tap. Long press returns to autofocus.</string>
+    <string name="ui_f59200e1db8c" formatted="false">Gain, low cut, limiter and monitoring require Advanced recording (Advanced tab). Meter reflects these adjustments.</string>
+    <string name="ui_f76787d763f7" formatted="false">Mark B</string>
+    <string name="ui_f80057fa3442" formatted="false">Color standard</string>
+    <string name="ui_f82a7b614758" formatted="false">Smooth acceleration</string>
+    <string name="ui_fbf753ed0cdb" formatted="false">Focus</string>
+    <string name="ui_feb35e5591ad" formatted="false">Tap to lock focus</string>
+    <string name="language_code">EN</string>
+</resources>

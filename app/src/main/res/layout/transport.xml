@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Comando: ☀ SOL · obturador (REC) · ⇄ FOCO. O obturador fica sempre no centro, mesmo com o SOL oculto. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="horizontal" android:gravity="center_vertical"
+    android:paddingStart="16dp" android:paddingEnd="16dp" android:paddingTop="6dp" android:paddingBottom="16dp">
+
+    <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="72dp">
+        <Button android:id="@+id/btnSun" style="@style/PC.Btn.Tool"
+            android:layout_width="56dp" android:layout_height="56dp" android:layout_gravity="center"
+            android:background="@drawable/btn_sun" android:text="@string/ui_df5d46647631"
+            android:contentDescription="@string/ui_7489a08cd84b" />
+    </FrameLayout>
+
+    <Button android:id="@+id/btnRec" style="@style/PC.Btn.Rec"
+        android:layout_width="72dp" android:layout_height="72dp"
+        android:contentDescription="@string/ui_802a5e119e7d" />
+
+    <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="72dp">
+        <Button android:id="@+id/btnPull" style="@style/PC.Btn.Tool"
+            android:layout_width="56dp" android:layout_height="56dp" android:layout_gravity="center"
+            android:background="@drawable/btn_pull" android:text="@string/ui_fbf753ed0cdb"
+            android:contentDescription="@string/ui_f33b36fd6406" />
+    </FrameLayout>
+</LinearLayout>

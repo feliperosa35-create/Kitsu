@@ -1,0 +1,81 @@
+# Kitsu Camera
+
+[English](README.md) · [Créditos e contribuidores](CONTRIBUTORS.md) · [Licenças de terceiros](THIRD_PARTY_NOTICES.md) · [Auditoria de licenças](AUDITORIA_LICENCAS.md)
+
+Kitsu é um projeto de câmera Android voltado à fotografia manual, vídeo cinematográfico, processamento de cor no aparelho e fotografia computacional em diferentes celulares. Usa Kotlin, interoperabilidade Java, Rust/JNI, Camera2, MediaCodec e OpenGL ES. Os controles e caminhos de processamento respeitam as capacidades de cada aparelho, sem prometer recursos que o sensor ou codificador não oferecem.
+
+## Versão e instalação
+
+**1.7-pro-en-pt-fix1** (versão interna 8), Android 10 / API 29 ou superior, API-alvo 36. O APK de teste em GitHub Releases é uma variante independente de teste de filme, `io.github.feliperosa35_create.kitsu.paperlab.filme`, com nome de instalação Kitsu. Não é o pacote de produção `io.github.feliperosa35_create.kitsu`.
+
+Inclui bibliotecas Rust para arm64-v8a, armeabi-v7a, x86_64 e x86. O Android exige a mesma assinatura para atualizar um pacote instalado. Esta versão foi assinada com chave de depuração do ambiente, não a chave de produção do titular. Se as assinaturas forem diferentes, preserve suas mídias e não desinstale a versão anterior só para forçar uma atualização. Instale apenas de fontes confiáveis.
+
+## Idioma
+
+O botão compacto **EN / PT**, na barra superior da câmera, indica o idioma atual. Toque em PT para mudar para inglês (EN), ou em EN para voltar ao português brasileiro (PT). A preferência fica armazenada localmente e é recuperada ao abrir o app. A troca atualiza a tela e fica bloqueada durante captura, contagem regressiva, calibração ou salvamento, para não interromper operações. A localização é offline, não uma tradução automática pela internet. Recursos XML, ajustes, ajuda, galeria, filtros e muitas mensagens dinâmicas foram localizados; alguns diagnósticos de baixo nível e mensagens incomuns de hardware ainda podem aparecer em português. Nomes de LUTs do usuário e conteúdo de arquivos não são traduzidos.
+
+## Primeiros passos
+
+1. Conceda acesso à câmera; conceda acesso ao microfone se for utilizar áudio ou comandos de voz.
+2. O Kitsu abre em Foto. Ao selecionar Vídeo, solicita 1080p, 30 fps, H.264/AVC e 25 Mb/s, conforme o hardware.
+3. Toque em **K I T S U**, no topo, para revelar Kitsu Selfie e Kitsu Steady. Ambos começam desligados numa nova sessão e revelam seus próprios controles quando ativados.
+4. Selecione uma lente e abra os painéis de controles manuais, filtros, cor, áudio, enquadramento e guias. Use **?** para ajuda contextual.
+5. Toque na miniatura ao lado do disparador para abrir a galeria. Espere o salvamento antes de capturar novamente ou trocar o idioma.
+
+## Recursos
+
+| Área | Funções e limites |
+|---|---|
+| Fotografia | JPEG, RAW_SENSOR/DNG quando fornecido pelo Camera2, proporções selecionáveis, temporizador, fluxos computacionais de múltiplos quadros, exposição, foco, lentes, processamento de imagem e baixa luz. Os caminhos RAW e híbrido dependem do aparelho; JPEG comum usa a cadeia da câmera. |
+| Vídeo | Resolução, taxa de quadros, bitrate, formatos disponíveis no MediaCodec, SDR/HDR quando anunciado, opções de áudio, proteção térmica e encerramento coordenado da gravação. H.264 é o padrão conservador; HEVC, VP9, AV1 e APV dependem do sistema, codificador e regras do app. Não inventa quadros ou amplia para anunciar gravação indisponível. |
+| Controles manuais | Exposição automática/manual, ISO, obturador, EV, foco, balanço de branco e Kelvin, zoom, anti-cintilação, lentes e configurações de compatibilidade, conforme Camera2. |
+| Monitoramento | Grades, guias de proporção, histograma, auxiliares de exposição/zebra/foco, medidores de áudio e ferramentas de medição de retrato/luz. A interface em papel e guias não são gravadas na mídia. |
+| Analógico | 40 perfis de cor (36 originais e quatro acrescentados), intensidade, câmera/lente/filme simulados, grão, halation, brilho, molduras, efeitos e cadência. Inclui Retinal, Obsidiana e Toned Asfalto/Penumbra. Os efeitos atuam nos fluxos compatíveis de visor/captura/gravação, sem alegar reprodução oficial de filmes comerciais. |
+| Meu LUT | Importação e gerenciamento de tabelas .cube compatíveis e receitas Kitsu, intensidade, visualização e exportação dos formatos suportados. Selecionar o fluxo LUT independente desliga a simulação analógica. |
+| Cor / K-Log | Curva logarítmica própria e perfis flat em vídeo SDR compatível, incluindo caminho híbrido ISP/GPU e processamento raw experimental. K-Log não garante vídeo RAW nativo, 10 bits ou alcance dinâmico máximo em todos os aparelhos. Use a tabela de conversão adequada na edição. |
+| Steady | Estabilização nativa opcional OIS/EIS quando disponível e modos de software Natural, Cinema, Caminhada e Cinema+; rastreamento em Rust, estimativa de movimento e compensação por recorte, com giroscópio quando disponível e suporte baseado em imagem quando ausente. Desempenho e recorte dependem da lente, fps e cena. Calibração e Perfil Pós são fluxos distintos; Perfil Pós destina-se à estabilização posterior com orientação de obturador. |
+| Kitsu Selfie | Fotografia frontal opcional: automático, rápido, máximo e clássica, ajustes de textura, ruído e grão conforme aparelho e modo. Fusão de quadros, processamento RAW/YUV e ampliação/recuperação experimental de detalhes pela cadeia Kotlin/Rust. Pode demorar mais e não garante melhoria em toda imagem. |
+| Troca de câmera durante REC | Combinações compatíveis de vídeo pela opção dedicada. Troca frontal/traseira com streams e relógios compatíveis; Steady, HDR, K-Log e outros modos podem restringi-la. |
+| Galeria | Fotos/vídeos recentes desta instalação, filtro, grade, enquadramento da visualização, reprodução, seleção, compartilhamento Android e exclusão confirmada. Não solicita acesso irrestrito à biblioteca do celular. |
+| Voz e som | Comandos de voz opcionais, com idioma do reconhecedor alinhado ao seletor; medidores de microfone e ajustes de áudio compatíveis. O provedor Android de reconhecimento pode usar rede mesmo quando se prefere o processamento local. |
+
+## Compatibilidade e gravação
+
+Os modos vêm das características Camera2, configurações dos streams e verificações MediaCodec; firmwares podem rejeitar combinações anunciadas. Se o filtro não conectar à gravação, é exibido um aviso em vez de iniciar silenciosamente sem o filtro. O pipeline analógico pode reduzir efeitos caros em GPUs de entrada. QHD nas taxas suportadas é permitido nos perfis compatíveis; permanecem restrições HDR, RAW, térmicas e de GPU. Temperatura severa bloqueia novo REC e nível crítico solicita parada normal.
+
+Em um aparelho da classe do POCO C65, comece com SDR, 1080p a 30 ou 24 fps, H.264; ative um processador opcional por vez. Esta versão não tem certificação de compatibilidade física. Confira duração, último quadro, movimento, áudio e publicação na galeria.
+
+## Privacidade
+
+O manifesto-fonte declara CAMERA e RECORD_AUDIO, sem permissão INTERNET. As mídias são publicadas via MediaStore e as preferências ficam no aparelho. A galeria compartilha itens escolhidos pelo seletor Android. Serviços opcionais do sistema (fontes baixáveis e reconhecimento de fala) estão sujeitos ao comportamento de seus provedores. O compartilhamento envia conteúdo ao app escolhido pelo usuário. Não há declaração sobre as práticas de dados desses serviços de terceiros.
+
+## Compilação do projeto
+
+Instale SDK Android 36, ferramentas de build, JDK compatível (17 ou superior) e use o Gradle Wrapper incluído. Para a mesma variante de teste de filme com bibliotecas nativas incluídas:
+
+```sh
+./gradlew -PpaperLab -PfilmTest -Prust=false :app:assembleDebug
+```
+
+No Windows, use `gradlew.bat`. Saída: `app/build/outputs/apk/debug/app-debug.apk`.
+
+Para recompilar a parte nativa, instale Rust, alvos Android via rustup, NDK e cargo-ndk; use `-Prust=true` (veja `app/build.gradle.kts`). As bibliotecas compartilhadas incluídas foram recompiladas do Rust atual com NDK r27c, API 29 e alinhamento de segmentos de 16 KiB. Release de produção precisa da chave privada do mantenedor e `keystore.properties`; nunca versionar esses arquivos. A variante de teste é distinta da produção. Os quatro binários nativos verificados desta versão estão incluídos para a compilação com bibliotecas prontas; para regenerá-los pelo código-fonte, use o procedimento Rust acima.
+
+## Estrutura
+
+- `app/src/main/java/com/example/procam/` — sessões de câmera, controles, galeria, filme, LUT, K-Log, Steady, Selfie e localização.
+- `app/src/main/res/` — recursos PT/EN, layouts, desenhos, recursos de processamento.
+- `app/src/main/assets/kitsu_en.json` — dicionário offline de textos dinâmicos.
+- `native/foxycore/` — biblioteca Rust e Cargo.lock.
+- `luts/` — LUTs de conversão e cor fornecidas no projeto, não necessariamente no APK.
+- `tools/` — utilitários técnicos de testes, análise e geração.
+- `docs/` e documentos Markdown técnicos — histórico de engenharia; nem todo recurso antigo está ativo (KNCS está desativado na interface atual).
+- `licenses/` — inventários de dependências Android, crates e recursos. `assets/third_party/` contém avisos de licenças incluídos no APK.
+
+## Validação e próximos passos
+
+Esta revisão corrige o crash de inicialização causado pela expressão regular do seletor no ICU, retira a compilação de traduções da abertura em português e acrescenta o retorno seguro ao português e a verificação de regressão ICU. Preserva o seletor por toque, nomes analógicos neutros, binários nativos atualizados, documentação bilíngue e inventários de licenças. Testes nativos: 60 passaram, quatro ignorados pelo projeto. Fix 1: três testes Kotlin do catálogo de tradução passaram e 159 expressões regulares ICU geradas foram verificadas no host. Os fontes de testes Android compilaram, mas não foi possível baixar o Android instrumentado do Robolectric no ambiente; esses testes não foram executados com sucesso. Câmera, áudio, GPU e encoder não foram exercitados em hardware físico. Antes de publicar como versão estável, teste idioma, captura, salvamento, rotação, compartilhamento e estabilização em celulares reais.
+
+## Créditos e licença
+
+Veja [CONTRIBUTORS.md](CONTRIBUTORS.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) e [AUDITORIA_LICENCAS.md](AUDITORIA_LICENCAS.md). O código original do Kitsu é distribuído sob a [licença MIT](LICENSE), conforme escolha do mantenedor. Componentes e materiais de terceiros mantêm seus próprios termos; consulte os avisos. O arquivo inicial não demonstra a procedência completa de cada ativo ou contribuição, conforme limitações registradas na auditoria. Kitsu não é afiliado a marcas de câmera, filme ou edição.
