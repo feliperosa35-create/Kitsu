@@ -1,0 +1,4 @@
+- Nome no Android: Kitsu Camera.
+- Kitsu Selfie: HDR adaptativo, fusão de quadros YUV, proteção de realces, rejeição de movimento e ajuste local de luz.
+- Limites de memória e temperatura; tamanho original por padrão no HDR.
+- Seletor Automático ou 2–12 quadros HDR, refino subpixel, filtragem residual multiescala e realce sensível ao ruído.

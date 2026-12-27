@@ -67,7 +67,7 @@ internal fun MainActivity.nv21ToJpeg(nv: ByteArray, w: Int, h: Int, ts: Long, or
         val ex = ExifInterface(tmp.absolutePath)
         if (description != null) {
             ex.setAttribute(ExifInterface.TAG_IMAGE_DESCRIPTION, description.replace("·", "|"))
-            ex.setAttribute(ExifInterface.TAG_SOFTWARE, "Kitsu Selfie 3.0")
+            ex.setAttribute(ExifInterface.TAG_SOFTWARE, "Kitsu Selfie")
         }
         ex.setAttribute(ExifInterface.TAG_ORIENTATION, exifOri(ori).toString())
         ex.setAttribute(ExifInterface.TAG_DATETIME, SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).format(Date()))

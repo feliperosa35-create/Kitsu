@@ -15,6 +15,7 @@ internal class SelfieShot(val reader:ImageReader, var count:Int, val options:Sel
     var sensor:CameraCharacteristics?=null
     val results=java.util.concurrent.ConcurrentHashMap<Long,TotalCaptureResult>()
     var planned=count
+    var requested=count
     val starts = HashSet<Long>()
     val waiting = HashMap<Long,ByteArray>()
 }
@@ -51,13 +52,16 @@ internal class SelfieController(private val a:MainActivity) {
     private var rawOk=false
     @Volatile var rawReader:ImageReader?=null
     @Volatile private var resolution=prefs.getInt("resolution",0).coerceIn(0,4)
-    fun useRaw()=active() && mode==3 && rawOk && resolution!=3
+    private fun hdrEnabled()=prefs.getBoolean("hdrFusion",true)
+    private fun hdrFrames()=SelfieHdrPolicy.selection(prefs.getInt("hdrFrames",SelfieHdrPolicy.AUTO))
+    fun useRaw()=active() && mode==3 && rawOk && resolution!=3 && !hdrEnabled()
     private fun thermal()=a.getSystemService(PowerManager::class.java).currentThermalStatus
     fun plan(classic:Boolean=false,progress:Int=0):SelfiePlan {
         if (!enabled) return SelfiePlan()
         val pick=when(resolution) {
             0 -> when {
                 classic -> if(progress>4) 2 else 1
+                hdrEnabled() -> 1
                 mode==3 -> if(useRaw()) 2 else 3
                 else -> 1
             }
@@ -77,7 +81,7 @@ internal class SelfieController(private val a:MainActivity) {
     fun report(info:String) { if(::result.isInitialized) result.displayText=info }
     fun metadata(job:SelfieShot,res:TotalCaptureResult) {
         val ts=res.get(CaptureResult.SENSOR_TIMESTAMP) ?: return
-        if(job.sensor!=null) job.results[ts]=res
+        if(job.sensor!=null || job.options.hdr) job.results[ts]=res
     }
     fun raw(reader:ImageReader,image:android.media.Image) {
         val current=synchronized(this) { shot } ?: return
@@ -107,7 +111,7 @@ internal class SelfieController(private val a:MainActivity) {
         a.addContentView(overlay,android.view.ViewGroup.LayoutParams(-1,-1))
         fill=overlay
         a.window.attributes=a.window.attributes.apply { screenBrightness=1f }
-        a.ui.postDelayed({ if(fill===overlay) restoreLight() },3000L)
+        a.ui.postDelayed({ if(fill===overlay) restoreLight() },if(hdrEnabled()) 9000L else 3000L)
         return 550L
     }
     fun restoreLight() {
@@ -163,6 +167,7 @@ internal class SelfieController(private val a:MainActivity) {
             !supported -> "Frontal sem YUV compatível ou modo seguro ativo. Captura padrão."
             !active() -> "RAW selecionado. Escolha JPEG ou YUV para usar Selfie."
             useRaw() -> "Frontal • RAW → JPEG  ·  Fusão Bayer adaptativa. Para salvar DNG use o formato RAW em Foto."
+            hdrEnabled() -> "Frontal • YUV → JPEG  ·  HDR adaptativo com fusão temporal."
             else -> "Frontal • YUV → JPEG  ·  Tratamento adaptativo de luz, textura e ruído."
         }
     }
@@ -182,11 +187,13 @@ internal class SelfieController(private val a:MainActivity) {
         picker.setSelection(mode)
         box.addView(picker,LinearLayout.LayoutParams(-1,a.dpPx(48)))
         val hints=listOf("Sem fusão adicional.","Adapta a sequência à luz e ao movimento.",
-            "Até 3 quadros para expressões rápidas.","Até 4 RAW ou 10 YUV. Multiquadro 1,5× usa YUV para preservar os deslocamentos entre fotos.")
+            "Automático usa até 3 quadros neste modo.","Até 8 quadros automáticos ou 12 escolhidos no HDR.")
         val hint=label(hints[mode])
         val advanced = mutableListOf<View>()
+        val hdrOnly = mutableListOf<View>()
         fun updateMode() {
             for (view in advanced) view.visibility = if (mode == 0) View.GONE else View.VISIBLE
+            for (view in hdrOnly) view.visibility = if (mode != 0 && hdrEnabled()) View.VISIBLE else View.GONE
         }
         picker.onItemSelectedListener=object:AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(p:AdapterView<*>?) {}
@@ -214,11 +221,48 @@ internal class SelfieController(private val a:MainActivity) {
             sw.displayText=title;sw.textSize=15f;sw.isSaveEnabled=false
             sw.setTextColor(a.getColor(R.color.text_secondary))
             sw.isChecked=prefs.getBoolean(key,default)
-            sw.setOnCheckedChangeListener { _,on -> prefs.edit().putBoolean(key,on).apply() }
+            sw.setOnCheckedChangeListener { _,on ->
+                if(key=="hdrFusion" && (a.photoBusy || processing)) {
+                    val current=hdrEnabled()
+                    if(on!=current) { sw.isChecked=current;a.toast("Aguarde a foto atual") }
+                } else {
+                    val wasRaw=useRaw()
+                    prefs.edit().putBoolean(key,on).apply()
+                    if(key=="hdrFusion") {
+                        updateMode()
+                        a.refreshChrome()
+                        if(wasRaw!=useRaw() && a.isCharsReady) { a.updateFmtHint();a.reconfigureCapture(true) }
+                    }
+                }
+            }
             box.addView(sw,LinearLayout.LayoutParams(-1,a.dpPx(48)))
         }
         val firstAdvanced = box.childCount
-        toggle("hdr","Contraluz automático em YUV",false)
+        toggle("hdrFusion","HDR adaptativo",true)
+        label("Combina exposições iguais e equilibra luz e sombras. Em contraluz, protege os realces quando a câmera permite.")
+        val framesCaption=label("Quadros HDR",16f)
+        val frameChoices=listOf(SelfieHdrPolicy.AUTO)+(2..SelfieHdrPolicy.MAX_FRAMES).toList()
+        val framesPicker=Spinner(a,Spinner.MODE_DIALOG).apply {
+            prompt=UiLanguage.text("Quadros HDR")
+            isSaveEnabled=false
+            adapter=LocalizedArrayAdapter(a,R.layout.spinner_item,frameChoices.map { if(it==0) "Automático" else "$it quadros" })
+            setSelection(frameChoices.indexOf(hdrFrames()).coerceAtLeast(0))
+        }
+        box.addView(framesPicker,LinearLayout.LayoutParams(-1,a.dpPx(48)))
+        val framesHint=label("O número escolhido é o alvo. Movimento, calor, memória e câmera podem reduzir a rajada.")
+        hdrOnly.addAll(listOf(framesCaption,framesPicker,framesHint))
+        framesPicker.onItemSelectedListener=object:AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(p:AdapterView<*>?) {}
+            override fun onItemSelected(p:AdapterView<*>?,v:View?,i:Int,id:Long) {
+                val selected=frameChoices.getOrElse(i){SelfieHdrPolicy.AUTO}
+                if(selected==hdrFrames()) return
+                if(a.photoBusy || processing) {
+                    framesPicker.setSelection(frameChoices.indexOf(hdrFrames()).coerceAtLeast(0))
+                    a.toast("Aguarde a foto atual");return
+                }
+                prefs.edit().putInt("hdrFrames",selected).apply()
+            }
+        }
         toggle("tone","Equilibrar luz no rosto",false)
         toggle("fill","Luz de tela em baixa luz",false)
         toggle("detail","Reconstrução de detalhes",false)
@@ -242,10 +286,10 @@ internal class SelfieController(private val a:MainActivity) {
         label("Resolução e acabamento",17f).setTextColor(a.getColor(R.color.ice_ink))
         val methods=listOf("Automática", "Tamanho original", "Lanczos 1,5×", "Multiquadro 1,5×", "Neural 1,5× · experimental")
         val descriptions=listOf(
-            "No Máximo, amplia até 1,5× com multiquadro YUV ou Lanczos após RAW. Nos demais modos mantém o tamanho. Na selfie clássica vale a barra de resolução.",
+            "Com HDR, mantém o tamanho original. Sem HDR, o Máximo pode ampliar até 1,5×. Na selfie clássica vale a barra de resolução.",
             "Mantém as dimensões do sensor. O acabamento extra fica desligado.",
             "Amplia mesmo com um quadro. Boa opção para expressões em movimento.",
-            "Busca detalhe em até quatro quadros YUV ou JPEG. Use luz estável. Sem deslocamento útil, usa Lanczos.",
+            "Busca detalhe em quadros YUV ou JPEG. Com HDR ou sem deslocamento útil, usa Lanczos após a fusão.",
             "Rede local de luminância treinada em padrões sintéticos. Pode criar textura artificial. Substitui a nitidez final.")
         val scale=Spinner(a,Spinner.MODE_DIALOG).apply {
             prompt="Resolução da selfie"
@@ -322,14 +366,52 @@ internal class SelfieController(private val a:MainActivity) {
         val bm=a.texture.getBitmap(48,48) ?: return false
         val p=IntArray(2304)
         bm.getPixels(p,0,48,0,0,48,48);bm.recycle()
-        p.count { (it shr 8 and 255)>243 }>100 && p.count { (it shr 8 and 255)<100 }>500
+        val hist=IntArray(256)
+        for(v in p) hist[((54*(v shr 16 and 255)+183*(v shr 8 and 255)+19*(v and 255)) shr 8)]++
+        hist.sliceArray(225..255).sum()>115 && hist.sliceArray(0..105).sum()>400
     }.getOrDefault(false)
+
+    // Alteração temporária do AE antes da rajada, sem modificar o EV escolhido pelo usuário.
+    private var preparedSession:CameraCaptureSession?=null
+    private var preparedEv:Int?=null
+    private var sceneBacklit=false
+
+    fun prepareHdr():Long {
+        if(!active() || !hdrEnabled()) return 0
+        sceneBacklit=contrast()
+        if(!sceneBacklit || fill!=null || a.swManual.isChecked || a.swAeLock.isChecked ||
+            a.postProfile.active || (a.flashOk && a.photoFlash!=0)) return 0
+        val s=a.session ?: return 0
+        val cam=a.camera ?: return 0
+        val range=a.chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE) ?: return 0
+        val step=a.chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP)?.toFloat() ?: return 0
+        if(!step.isFinite() || step<=0f || a.currentTargets.isEmpty()) return 0
+        val ev=range.clamp(a.effectiveEv-(1f/step).roundToInt().coerceAtLeast(1))
+        if(ev>=a.effectiveEv) return 0
+        return try {
+            val b=a.frameBuilder(cam)
+            a.currentTargets.forEach { b.addTarget(it) }
+            a.applyParams(b)
+            b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,ev)
+            b.set(CaptureRequest.CONTROL_AE_LOCK,false)
+            a.repeatingSequence=s.setRepeatingRequest(b.build(),a.captureCb,a.handler)
+            preparedSession=s;preparedEv=ev
+            450L
+        } catch(_:Exception) { 0L }
+    }
+
+    fun restoreCapture() {
+        val prior=preparedSession
+        preparedSession=null;preparedEv=null;sceneBacklit=false
+        restoreLight()
+        if(prior!=null) a.ui.post { if(a.session===prior && preparedSession==null) a.updateRepeating() }
+    }
 
     fun capture(s:CameraCaptureSession,r:ImageReader,b:CaptureRequest.Builder):Boolean {
         if (!active()) return false
         val raw=useRaw()
         if (r.imageFormat!=(if(raw) ImageFormat.RAW_SENSOR else ImageFormat.YUV_420_888)) {
-            restoreLight();a.photoBusy=false;a.toast("Aguarde a câmera frontal");return true
+            restoreCapture();a.photoBusy=false;a.toast("Aguarde a câmera frontal");return true
         }
         val iso=a.liveIso.coerceAtLeast(1)
         val exp=a.liveExpNs
@@ -337,55 +419,65 @@ internal class SelfieController(private val a:MainActivity) {
         val thermalNow=thermal()
         val plan=plan()
         val hot=thermalNow>=PowerManager.THERMAL_STATUS_MODERATE
-        // Multiquadro explícito em carga moderada: rajada curta sem bracketing.
-        val shortBurst=thermalNow==PowerManager.THERMAL_STATUS_MODERATE && resolution==3 &&
-            plan.multi && !moving && !raw && exp<=50_000_000L && r.width.toLong()*r.height<=8_888_888
-        val single= !a.canStackLowLight(a.FMT_YUV) || (a.flashOk && a.photoFlash!=0) || (hot && !shortBurst)
-        val hdr=!raw && !single && !hot && !moving && mode!=2 && !a.swManual.isChecked && prefs.getBoolean("hdr",false) && contrast()
+        val hdr=!raw && hdrEnabled()
+        val level=a.chars.get(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL)
+        // A condição clássica exige mode==0; o modo avançado precisa de sua própria sondagem.
+        val canStack=DeviceProfile.allowStack && !DeviceProfile.safeMode &&
+            level!=null && level!=CameraMetadata.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY
+        val single=!canStack || (a.flashOk && a.photoFlash!=0) ||
+            thermalNow>=PowerManager.THERMAL_STATUS_SEVERE
         val rt=Runtime.getRuntime()
         val free=rt.maxMemory()-rt.totalMemory()+rt.freeMemory()
         val bytes=r.width.toLong()*r.height*(if(raw) 4 else 3)/2
         if(raw && free<bytes*6+32L*1024*1024) {
-            restoreLight();a.photoBusy=false;rejected();a.reconfigureCapture(true);return true
+            restoreCapture();a.photoBusy=false;rejected();a.reconfigureCapture(true);return true
         }
-        val budget=((free-32L*1024*1024)/bytes-(if(raw) 5 else 3)).coerceIn(1,10).toInt()
-        val wanted=SelfieFusion.count(mode,iso,exp,moving,hdr,single)
-        val srCount=if(plan.multi && !single && !moving && !raw)
-            max(wanted,if(mode==2) 3 else if(hdr) 6 else 4) else wanted
-        val n=minOf(budget,if(raw) (if(moving || exp>=80000000L) 2 else 4) else if(DeviceProfile.tier==DeviceProfile.Tier.LITE) 4 else 10,
-            if(shortBurst) min(3,srCount) else srCount)
+        val mi=android.app.ActivityManager.MemoryInfo()
+        a.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(mi)
+        // Java keeps each image; JNI copies each frame. Budget both and leave room for JPEG and UI.
+        val budget=if(hdr) SelfieHdrPolicy.memoryCap(bytes,free,mi.availMem,mi.threshold,mi.lowMemory)
+            else if(mi.lowMemory) 1
+            else ((free-32L*1024*1024)/bytes-(if(raw) 5 else 3)).coerceIn(1,8).toInt()
+        val backlit=hdr && sceneBacklit
+        val selection=hdrFrames()
+        val wanted=if(hdr) SelfieHdrPolicy.count(mode,iso,exp,moving,backlit,single,hot,selection)
+            else SelfieFusion.count(mode,iso,exp,moving,false,single)
+        val srCount=if(!hdr && plan.multi && !single && !moving && !raw)
+            max(wanted,if(mode==2) 3 else 4) else wanted
+        val n=minOf(budget,if(raw) (if(moving || exp>=80000000L) 2 else 4) else if(hdr) SelfieHdrPolicy.MAX_FRAMES else if(DeviceProfile.tier==DeviceProfile.Tier.LITE) 4 else 8,
+            if(hot) min(3,srCount) else srCount)
         val opts=SelfieOptions(r.width,r.height,a.shotOri,iso,region(r.width,r.height),prefs.getInt("texture",0),
             prefs.getInt("noise",0),prefs.getBoolean("detail",false),prefs.getBoolean("skin",false),hdr,prefs.getBoolean("tone",false),mode=mode,bayer=raw,colorNoise=prefs.getInt("colorNoise",0),
-            multi=plan.multi && !raw && n>=3,finalDetail=plan.finalDetail)
+            multi=plan.multi && !raw && !hdr && n>=3,finalDetail=plan.finalDetail,backlight=backlit)
         val job=SelfieShot(r,n,opts,a.shotAspect,prefs.getBoolean("compare",false),plan)
+        job.requested=if(hdr) SelfieHdrPolicy.requested(mode,iso,exp,backlit,selection) else n
         if(raw) job.sensor=a.chars
-        if(!raw && a.chars.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES)
-            ?.contains(CameraMetadata.NOISE_REDUCTION_MODE_MINIMAL)==true && iso<1600)
-            b.set(CaptureRequest.NOISE_REDUCTION_MODE,CameraMetadata.NOISE_REDUCTION_MODE_MINIMAL)
+        if(!raw) {
+            val nr=a.chars.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES)
+            if(hdr && (n<=2 || iso>=800) && nr?.contains(CameraMetadata.NOISE_REDUCTION_MODE_FAST)==true)
+                b.set(CaptureRequest.NOISE_REDUCTION_MODE,CameraMetadata.NOISE_REDUCTION_MODE_FAST)
+            else if(!hdr && nr?.contains(CameraMetadata.NOISE_REDUCTION_MODE_MINIMAL)==true && iso<1600)
+                b.set(CaptureRequest.NOISE_REDUCTION_MODE,CameraMetadata.NOISE_REDUCTION_MODE_MINIMAL)
+        }
         result.displayText=when {
-            shortBurst && n==3 -> "Carga térmica moderada • 3 quadros"
             hot -> "Carga térmica • $n quadro(s)"
             single -> "Captura de um quadro • flash ou limite do aparelho"
             budget==1 -> "Memória disponível para um quadro"
+            hdr && n<job.requested -> "Limite da captura • $n de ${job.requested} quadros"
             else -> "Capturando • $n quadros"
+        }
+        // Every request in the HDR burst has identical controls; no exposure brackets.
+        if(hdr && !a.swManual.isChecked && !a.postProfile.active && !(a.flashOk && a.photoFlash!=0)) {
+            if(preparedSession===s) preparedEv?.let { b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION,it) }
+            if(a.chars.get(CameraCharacteristics.CONTROL_AE_LOCK_AVAILABLE)==true)
+                b.set(CaptureRequest.CONTROL_AE_LOCK,true)
+            if(a.chars.get(CameraCharacteristics.CONTROL_AWB_LOCK_AVAILABLE)==true &&
+                b.get(CaptureRequest.CONTROL_AWB_MODE)==CameraMetadata.CONTROL_AWB_MODE_AUTO)
+                b.set(CaptureRequest.CONTROL_AWB_LOCK,true)
         }
         b.setTag(job)
         val base=b.build()
-        val caps=a.chars.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
-        val limits=a.chars.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
-        val sensitivity=a.chars.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
-        val requests=MutableList(n){base}
-        if(hdr && n>=(if(plan.multi) 5 else 4) && exp>0 && a.liveIso>0 && limits!=null && sensitivity?.contains(iso)==true &&
-            caps?.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_SENSOR)==true) {
-            runCatching {
-                b.set(CaptureRequest.CONTROL_AE_MODE, CameraMetadata.CONTROL_AE_MODE_OFF)
-                b.set(CaptureRequest.SENSOR_SENSITIVITY,iso)
-                for(i in 0..1) {
-                    b.set(CaptureRequest.SENSOR_EXPOSURE_TIME,limits.clamp((exp*(if(i==0) .354 else .616)).toLong()))
-                    requests[n-1-i]=b.build()
-                }
-            }.onFailure { requests.fill(base) }
-        }
+        val requests=List(n){base}
         synchronized(this) { shot=job }
         a.ui.removeCallbacks(a.busyGuard)
         a.ui.postDelayed({ finish(job) },(exp/1000000L*n+2500L).coerceIn(6500L,30000L))
@@ -399,7 +491,7 @@ internal class SelfieController(private val a:MainActivity) {
         return true
     }
 
-    @Synchronized fun cancel() { shot=null;restoreLight() }
+    @Synchronized fun cancel() { shot=null;restoreCapture() }
     @Synchronized fun failed(job:SelfieShot) {
         if (shot===job && --job.count<=job.frames.size) finish(job)
     }
@@ -423,7 +515,7 @@ internal class SelfieController(private val a:MainActivity) {
     @Synchronized private fun finish(job:SelfieShot) {
         if(shot!==job) return
         shot=null
-        a.ui.post { restoreLight() }
+        a.ui.post { restoreCapture() }
         job.waiting.clear()
         if(job.frames.isEmpty()) {
             a.runOnUiThread {
@@ -444,7 +536,27 @@ internal class SelfieController(private val a:MainActivity) {
             }
             val started=SystemClock.elapsedRealtime()
             try {
-                val out=if(job.sensor==null) SelfieFusion.merge(job.frames,opt) else {
+                val out=if(job.sensor==null) {
+                    val ordered=job.frames.sortedBy { it.ts }
+                    if(opt.hdr) {
+                        // Wait briefly for sensor timestamps; don't rely on requested EV alone.
+                        for(i in 0 until 25) {
+                            if(ordered.all { job.results.containsKey(it.ts) }) break
+                            Thread.sleep(10)
+                        }
+                        fun exposure(frame:SelfieFrame):Double? {
+                            val m=job.results[frame.ts] ?: return null
+                            val iso=m.get(CaptureResult.SENSOR_SENSITIVITY) ?: return null
+                            val time=m.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: return null
+                            return (iso.toDouble()*time).takeIf { it>0 }
+                        }
+                        val anchor=exposure(ordered.first())
+                        val matched=if(anchor==null) ordered else ordered.filter {
+                            val e=exposure(it);e==null || SelfieHdrPolicy.similarExposure(anchor,e)
+                        }
+                        SelfieFusion.mergeHdr(matched,opt,ordered.size)
+                    } else SelfieFusion.merge(ordered,opt)
+                } else {
                     for(i in 0 until 30) {
                         if(job.frames.all { job.results.containsKey(it.ts) }) break
                         Thread.sleep(10)
@@ -464,13 +576,17 @@ internal class SelfieController(private val a:MainActivity) {
                 val width=big?.w ?: opt.w
                 val height=big?.h ?: opt.h
                 val info=big?.info ?: plan.label(0,1f)
-                val desc="Kitsu Selfie | $tag | $info | ${width}x$height | ${out.used}/${out.total}"
+                val desc="Kitsu Selfie | $tag | $info | ${width}x$height | ${out.used}/${out.total}"+if(out.hdrApplied) " | HDR" else ""
                 val bytes=jpeg(out.ref,big?.image ?: out.data,width,height,desc)
                 val ok=a.savePhoto(bytes,job.aspect,null,true,false,"_${tag}_SELFIE")
 
                 if(ok) a.runOnUiThread {
                     val path=if(job.sensor!=null) "RAW" else "YUV"
-                    result.displayText="$info\n$path  ·  $width × $height  ·  ${out.used} úteis de ${out.total} recebidos (${job.planned} pedidos)\nPeso dos extras na área ${if(opt.face.detected) "facial" else "central"} · ${out.coverage}%"+(if(out.bracket) "  ·  HDR" else "")
+                    result.displayText="$info\n$path  ·  $width × $height  ·  ${out.used} úteis de ${out.total} recebidos (${job.planned} pedidos)"+
+                        if(out.hdrApplied) ("\nHDR adaptativo • ${out.coverage}% da imagem com fusão"+
+                            if(job.requested!=job.planned) "\nAlvo: ${job.requested} quadros • limite: ${job.planned}" else "")
+                        else if(opt.hdr) "\nHDR indisponível • referência preservada"
+                        else "\nPeso dos extras na área ${if(opt.face.detected) "facial" else "central"} · ${out.coverage}%"
                 }
             } catch(e:Throwable) {
                 if(e !is Exception && e !is OutOfMemoryError) throw e
@@ -482,7 +598,7 @@ internal class SelfieController(private val a:MainActivity) {
                 val ok=first!=null && runCatching { a.savePhoto(jpeg(first,first.data),job.aspect,null,true,false) }.getOrDefault(false)
                 a.runOnUiThread { a.toast(if(ok) "Salvei um quadro sem fusão" else "Falha ao processar a selfie") }
             } finally {
-                job.frames.clear()
+                job.frames.clear();job.results.clear()
                 a.runOnUiThread { processing=false;a.photoBusy=false }
             }
         }

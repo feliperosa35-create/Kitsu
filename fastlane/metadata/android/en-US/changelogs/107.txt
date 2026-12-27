@@ -1,0 +1,4 @@
+- Android launcher name: Kitsu Camera.
+- Kitsu Selfie: adaptive HDR, YUV frame fusion, highlight protection, motion rejection and local tone mapping.
+- Memory and thermal limits; original size by default in HDR.
+- Automatic or 2–12 HDR frames, subpixel refinement, multiscale residual filtering and noise-aware shadow lift.

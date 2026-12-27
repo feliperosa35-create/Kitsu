@@ -30,7 +30,8 @@ internal fun MainActivity.takePhoto() {
             if (waited >= limit || (!scanning && !pre)) captureStill() else ui.postDelayed(this, 40)
         }
     }
-    ui.postDelayed(poll, if (needFlash) 250L else selfie.lightDelay())
+    val delay=if(needFlash) 250L else maxOf(selfie.lightDelay(),selfie.prepareHdr())
+    ui.postDelayed(poll,delay)
 }
 
 internal fun MainActivity.sendPrecapture() {
@@ -106,7 +107,7 @@ internal fun MainActivity.captureStill() {
     val cam = camera
     val s = session
     val reader = imageReader
-    if (cam == null || s == null || reader == null) { selfie.restoreLight();photoBusy = false; return }
+    if (cam == null || s == null || reader == null) { selfie.restoreCapture();photoBusy = false; return }
     try {
         val b = cam.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE)
         b.addTarget(reader.surface)
@@ -130,7 +131,7 @@ internal fun MainActivity.captureStill() {
         } else s.capture(b.build(), stillCb, handler)
     } catch (e: Exception) {
         Unit
-        selfie.restoreLight()
+        selfie.restoreCapture()
         photoBusy = false
         toast("Não foi possível tirar a foto: ${e.message}")
     }

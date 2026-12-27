@@ -1,8 +1,9 @@
-# KITSU CAMERA — guia de publicação e atualização
+# Kitsu Camera — guia de publicação e atualização
 
-A série estável usa `io.github.feliperosa35_create.kitsu`. A versão 1.8.2
-(versionCode 106) conserva o pacote e o certificado da versão 1.8.1 (105);
-o nome mostrado no launcher é KITSU CAMERA e a marca interna é KITSU.
+A série estável usa `io.github.feliperosa35_create.kitsu`. A candidata 1.8.3
+(versionCode 107) conserva o pacote e exige o certificado das versões 1.8.2 (106) e 1.8.1 (105);
+o nome mostrado no launcher é Kitsu Camera e a marca interna é K I T S U.
+A versão 1.8.2 continua estável até a assinatura e o teste de atualização da 1.8.3.
 
 ## Instalação / Installation
 

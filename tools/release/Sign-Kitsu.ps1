@@ -1,5 +1,5 @@
 <#
-Sign Kitsu 1.8.2 (106) with the existing 1.8.0 production key.
+Sign Kitsu 1.8.3 (107) with the existing 1.8.0 production key.
 Passwords are requested locally by apksigner; no password arguments or files.
 The 1.8.0 certificate is pinned so a different key cannot produce a release.
 #>
@@ -59,8 +59,8 @@ try {
     if (!(Test-Path -LiteralPath $unsigned -PathType Leaf)) { throw 'Unsigned production APK not found.' }
     $badging=(& $aapt dump badging $unsigned | Out-String)
     if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect APK metadata.' }
-    if ($badging -notmatch "package: name='io\.github\.feliperosa35_create\.kitsu' versionCode='106' versionName='1\.8\.2'") {
-        throw 'Wrong package or version. Expected Kitsu production 1.8.2 (106).'
+    if ($badging -notmatch "package: name='io\.github\.feliperosa35_create\.kitsu' versionCode='107' versionName='1\.8\.3'") {
+        throw 'Wrong package or version. Expected Kitsu production 1.8.3 (107).'
     }
     $temp=Join-Path ([IO.Path]::GetTempPath()) "kitsu-sign-$([Guid]::NewGuid())"
     New-Item -ItemType Directory -Path $temp | Out-Null
@@ -82,7 +82,7 @@ try {
         $cert=$certs[0].Groups[1].Value.ToLowerInvariant()
         if ($cert -ne $ExpectedCert) { throw 'Wrong signing key. It does not match Kitsu 1.8.0. No release exported.' }
         $sha=(Get-FileHash -Algorithm SHA256 -LiteralPath $candidate).Hash.ToLowerInvariant()
-        $manifest=[ordered]@{schema=1; applicationId='io.github.feliperosa35_create.kitsu'; versionCode=106; versionName='1.8.2'; apk='Kitsu.apk'; sha256=$sha; signerSha256=$cert}
+        $manifest=[ordered]@{schema=1; applicationId='io.github.feliperosa35_create.kitsu'; versionCode=107; versionName='1.8.3'; apk='Kitsu.apk'; sha256=$sha; signerSha256=$cert}
         [IO.File]::WriteAllText($metadata,($manifest | ConvertTo-Json),[Text.UTF8Encoding]::new($false))
         New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
         # No release files are written until all checks pass. Never overwrite prior releases.

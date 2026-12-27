@@ -6,11 +6,11 @@ internal data class SelfieRegion(val x:Float=.5f,val y:Float=.5f,val w:Float=.48
 internal data class SelfieOptions(val w:Int,val h:Int,val ori:Int,val iso:Int,val face:SelfieRegion,
     val texture:Int,val noise:Int,val detail:Boolean,val skin:Boolean,val hdr:Boolean,val tone:Boolean=false,
     val liftLimit:Float=34f,val mode:Int=1,val bayer:Boolean=false,val colorNoise:Int=70,
-    val multi:Boolean=false,val finalDetail:Boolean=false)
+    val multi:Boolean=false,val finalDetail:Boolean=false,val backlight:Boolean=false)
 internal class SelfieFrame(val ts:Long,val data:ByteArray)
 /** Observações de luminância originais, não interpoladas. A entrada 0 é a referência. */
 internal class SrSamples(val planes:Array<ByteArray>,val shifts:Array<FloatArray>,val tile:Int)
-internal class SelfieResult(val ref:SelfieFrame,val data:ByteArray,val used:Int,val total:Int,val bracket:Boolean,val coverage:Int=0,val samples:SrSamples?=null)
+internal class SelfieResult(val ref:SelfieFrame,val data:ByteArray,val used:Int,val total:Int,val bracket:Boolean,val coverage:Int=0,val samples:SrSamples?=null,val hdrApplied:Boolean=false)
 
 internal object SelfieFusion {
     fun count(mode:Int,iso:Int,exp:Long,moving:Boolean,hdr:Boolean,single:Boolean):Int {
@@ -141,6 +141,24 @@ internal object SelfieFusion {
         if(x+u !in 16..w-16 || y+v !in 16..h-16) return null
         return Shift(l,v*w+u,sx and 7,sy and 7,((sy+8) shr 4)*w+2*((sx+8) shr 4),u)
     }
+    fun mergeHdr(frames:List<SelfieFrame>,o:SelfieOptions,total:Int):SelfieResult {
+        val first=frames.first()
+        val out=ByteArray(first.data.size)
+        val stats=IntArray(3)
+        val f=o.face
+        val ok=NativeCore.available && try {
+            NativeCore.selfieHdr(frames.map { it.data }.toTypedArray(),out,o.w,o.h,o.iso,
+                floatArrayOf(f.x,f.y,f.w,f.h),if(o.backlight) 1 else 0,
+                NativeCore.threads().coerceAtMost(if(DeviceProfile.modestGpu) 3 else 4),stats)
+        } catch(_:LinkageError) { false } catch(_:Exception) { false } catch(_:OutOfMemoryError) { false }
+        if(!ok || stats[0] !in frames.indices)
+            return SelfieResult(first,first.data,1,total,false)
+        // Optional existing user controls remain available; no unnecessary full-frame pass by default.
+        if(o.texture>0 || o.noise>0 || o.colorNoise>0 || o.tone)
+            SelfieFinish.apply(out,o.copy(liftLimit=min(o.liftLimit,8f)))
+        return SelfieResult(frames[stats[0]],out,stats[1],total,false,stats[2],hdrApplied=true)
+    }
+
     fun merge(frames:List<SelfieFrame>,o:SelfieOptions):SelfieResult {
         val w=o.w;val h=o.h;val pixels=w*h
         require(w>=32 && h>=32 && w%2==0 && h%2==0 && frames.all {it.data.size==pixels*3/2})

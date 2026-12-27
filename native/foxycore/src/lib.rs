@@ -16,6 +16,8 @@ mod lanczos;
 mod burst;
 mod sr;
 mod sr_jni;
+mod selfie_hdr;
+mod selfie_hdr_jni;
 
 const BAND: usize = 8; // linhas por pedido de trabalho
 
