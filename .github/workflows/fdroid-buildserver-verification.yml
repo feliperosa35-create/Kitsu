@@ -63,10 +63,20 @@ jobs:
               export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
               export PATH="$JAVA_HOME/bin:$PATH"
               java -version
+              # The image does not bundle all NDK versions. Install the exact
+              # SDK/NDK inputs through F-Droid's verified SDK manager.
+              export ANDROID_HOME="${ANDROID_HOME:-/opt/android-sdk}"
+              export ANDROID_SDK_ROOT="$ANDROID_HOME"
+              sudo mkdir -p "$ANDROID_HOME"
+              sudo chown -R vagrant:vagrant "$ANDROID_HOME"
+              command -v sdkmanager || sudo apt-get install -y sdkmanager
+              sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;35.0.0" "ndk;27.2.12479018"
+              ls "$ANDROID_HOME/ndk/27.2.12479018"
+              python3 -c "import yaml; p=\"config.yml\"; c=yaml.safe_load(open(p)) or {}; c[\"sdk_path\"]=\"$ANDROID_HOME\"; c.setdefault(\"ndk_paths\", {})[\"27.2.12479018\"]=\"$ANDROID_HOME/ndk/27.2.12479018\"; yaml.safe_dump(c,open(p,\"w\"))"
               fdroid readmeta
               fdroid rewritemeta "$APP_ID"
               fdroid lint "$APP_ID" || echo "Metadata lint returned warnings/errors; review before submitting."
-              fdroid build --test "$APP_ID:106"
+              fdroid build --test --verbose "$APP_ID:106"
               unsigned="unsigned/${APP_ID}_106.apk"
               if [ ! -f "$unsigned" ]; then unsigned="tmp/${APP_ID}_106.apk"; fi
               test -f "$unsigned"
