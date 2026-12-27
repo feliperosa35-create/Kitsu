@@ -2,9 +2,21 @@
 
 ## Kitsu
 
-The supplied archive contains the Android package namespace `io.github.feliperosa35_create.kitsu`, consistent with the maintainer identifier `feliperosa35_create`. This is an identifier, **not verified evidence of legal authorship or ownership**. No original Git history, AUTHORS file, contributor list or signed copyright chain was supplied. It is therefore not possible to reliably enumerate direct contributors or their individual changes. The maintainer should confirm names, consent and contribution ownership from original Git history and development records before release.
+**Felipe Rosa** (maintainer / mantenedor, GitHub: feliperosa35-create).
 
-O arquivo recebido contém o identificador de pacote acima, associado ao identificador de mantenedor `feliperosa35_create`. Não é comprovação de titularidade jurídica. Não vieram histórico Git, arquivo AUTHORS, lista de contribuidores ou cadeia de titularidade assinada. Não é possível atribuir contribuições individuais com segurança. O mantenedor deve confirmar os nomes, consentimentos e titularidade pelo histórico original e registros de desenvolvimento.
+On 27 December 2026, the maintainer stated that he developed the Kitsu
+project with AI assistance, using ideas found online, and that the logo, icons
+and LUTs were created exclusively for Kitsu. No other direct human contributor
+was reported. The original archive does not contain a complete original Git
+history, so this is the maintainer's declaration, not independent proof of
+authorship or copyright for every file. Third-party notices remain below.
+
+Em 27 de dezembro de 2026, o mantenedor declarou ter desenvolvido o Kitsu
+com auxílio de IA, empregando ideias encontradas na internet, e confirmou
+que o logotipo, os ícones e as LUTs foram criados exclusivamente para o projeto.
+Não indicou outros contribuidores humanos diretos. O ZIP original não contém
+histórico Git completo; esta é a declaração do mantenedor, não comprovação
+independente de titularidade de cada arquivo. Os avisos externos permanecem.
 
 ## Third-party attribution / Créditos de terceiros
 

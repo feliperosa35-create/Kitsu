@@ -124,10 +124,10 @@ class FilmPanel(
         a.selectMode(MainActivity.MODE_ANALOG, analogVideo = !a.isPhotoMode())
     }
 
-    private val catNames = listOf("Câmera", "Lente", "Filme", "Moldura", "Efeito", "FPS", "Cor", "Meu LUT", "Aplicação")
-    private val catOrder = intArrayOf(2, 1, 6, 7, 8, 0, 3, 4, 5)
+    private val catNames = listOf("Câmera", "Lente", "Filme", "Moldura", "Efeito", "FPS", "Cor", "Meu LUT", "Aplicação", "Qualidade LUT")
+    private val catOrder = intArrayOf(2, 1, 6, 7, 8, 0, 3, 4, 9, 5)
     private val strip = FilmStrip(scroll, items)
-    internal fun pauseStrip() = strip.show(false)
+    internal fun pauseStrip() { adaptRevision++; strip.show(false) }
     internal fun resumeStrip() = strip.show(root?.visibility == View.VISIBLE)
 
 
@@ -141,6 +141,7 @@ class FilmPanel(
         6 -> "Cor" to "Abre os ajustes de cor, balanço de branco e perfis."
         7 -> "Meu LUT" to "Desliga o Analógico. Escolha uma LUT, edite a cor ou abra o K-Log. Segure uma LUT para removê-la."
         8 -> "Aplicação" to "Controle a força da LUT nas sombras e altas luzes e a proteção de pele."
+        9 -> "Qualidade LUT" to "Escolha Leve para priorizar a fluidez ou Qualidade para mais precisão de cor, grão e detalhe. Altere antes de gravar."
         else -> "FPS do vídeo (analógico)" to "Grava com menos quadros por segundo (por exemplo 18, como no 8 mm vintage). Só vale com o filme ligado e abaixo do fps do app."
     }
 
@@ -157,7 +158,7 @@ class FilmPanel(
 
     private val editor = LutEditor(act,film) { push() }
     internal fun lutDocument(code:Int,uri:Uri?) = editor.document(code,uri)
-    internal fun releaseEditor() { strip.dispose(); retinalDialog?.dismiss();editor.release() }
+    internal fun releaseEditor() { adaptRevision++; adaptHandler.removeCallbacks(adaptTick); adaptWorker.shutdownNow(); strip.dispose(); retinalDialog?.dismiss();editor.release() }
     private var retinal=prefs.getBoolean("retinalFilm",false) && !editor.active
     private var rec709=prefs.getBoolean("retinal709",false)
     private var retinalDialog:android.app.Dialog?=null
@@ -323,27 +324,45 @@ class FilmPanel(
             maxOf(b.skin, t.skin), b.detail).clamped()
     }
 
+    private val adaptWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r,"kitsu-adapt") }
+    private var adaptRevision = 0L
+    private var adaptBusy = false
     private fun adaptiveStep() {
-        if (!film.isShown || film.params?.lut == null) return
-        film.sampleFrame(true, 96) { bmp ->
-            try {
-                val w = bmp.width
-                val h = bmp.height
-                val px = IntArray(w * h)
-                bmp.getPixels(px, 0, w, 0, 0, w, h)
-                val st = SceneStats.measure(px)
-                if (st != null && adaptive) {
-                    val g = (act as? MainActivity)?.lastGains
-                    val bOverR = if (g != null && g.red > 0.01f) g.blue / g.red else 0f
-                    val t = adaptSmoother.feed(st, ADAPT_STRENGTH, SystemClock.uptimeMillis(), bOverR)
-                    refreshAdaptBtn()
-                    if (t != null) { adaptiveTweak = t; push() }
+        val activity = act as? MainActivity
+        val lut = film.params?.lut ?: return
+        if (!film.isShown || !film.cameraAttached || film.encoderAttached || activity?.recording == true || adaptBusy) return
+        val revision = adaptRevision
+        val filmRevision = film.sampleRevision
+        film.sampleFrame(true, 96, background=true) { bmp ->
+            if (adaptBusy || revision != adaptRevision || !adaptive || adaptWorker.isShutdown ||
+                film.params?.lut !== lut || film.encoderAttached || activity?.recording == true) {
+                bmp.recycle()
+                return@sampleFrame
+            }
+            adaptBusy = true
+            adaptWorker.execute {
+                val st = try {
+                    val px = IntArray(bmp.width * bmp.height)
+                    bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
+                    SceneStats.measure(px)
+                } catch (_: Exception) { null } finally { bmp.recycle() }
+                adaptHandler.post {
+                    adaptBusy = false
+                    if (st != null && adaptive && revision == adaptRevision && filmRevision == film.sampleRevision && film.params?.lut === lut &&
+                        film.cameraAttached && film.isShown && !film.encoderAttached && activity?.recording != true) {
+                        val g = activity?.lastGains
+                        val bOverR = if (g != null && g.red > 0.01f) g.blue / g.red else 0f
+                        val t = adaptSmoother.feed(st, ADAPT_STRENGTH, SystemClock.uptimeMillis(), bOverR)
+                        refreshAdaptBtn()
+                        if (t != null) { adaptiveTweak = t; push() }
+                    }
                 }
-            } finally { bmp.recycle() }
+            }
         }
     }
 
     fun setAdaptive(on: Boolean) {
+        adaptRevision++
         adaptive = on
         prefs.edit().putBoolean("adaptive", on).apply()
         adaptHandler.removeCallbacks(adaptTick)
@@ -417,7 +436,7 @@ class FilmPanel(
         catOrder.forEach { i ->
             val name = catNames[i]
             val tv = TextView(act).apply {
-                text = name
+                displayText = name
                 if (i == 1) visibility = View.GONE // aba Lente removida
                 textSize = 10.5f
                 letterSpacing = 0.03f
@@ -436,7 +455,7 @@ class FilmPanel(
                         else -> {
                             cat = i
                             val a = act as? MainActivity
-                            if (a?.lutBrowsing == true) a.selectMode(MainActivity.MODE_ANALOG, analogVideo = !a.isPhotoMode())
+                            if (i != 9 && a?.lutBrowsing == true) a.selectMode(MainActivity.MODE_ANALOG, analogVideo = !a.isPhotoMode())
                             refreshCats(); refreshItems()
                         }
                     }
@@ -488,9 +507,10 @@ class FilmPanel(
         val wasVisible = root?.visibility == View.VISIBLE
         root?.visibility = if (visible) View.VISIBLE else View.GONE
         // a aba FPS só faz sentido no vídeo
-        cats?.getChildAt(catNames.lastIndex)?.visibility = if (fpsTab) View.VISIBLE else View.GONE
+        cats?.getChildAt(catOrder.indexOf(5))?.visibility = if (fpsTab) View.VISIBLE else View.GONE
         if (!fpsTab && cat == 5) { cat = 2; refreshCats(); refreshItems() }
         if (visible && !wasVisible) { push(); refreshCats(); refreshItems() }
+        else if (visible && cat == 9) refreshSelection()
         if (!visible && wasVisible) editor.close()
         strip.show(visible)
     }
@@ -503,11 +523,13 @@ class FilmPanel(
         6 -> false
         7 -> (act as? MainActivity)?.lutBrowsing != true && (lutName != null || editor.active)
         8 -> !applyCur.isNeutral
+        9 -> film.videoLutMode == VideoLutMode.QUALITY
         3 -> frameIdx > 0
         4 -> fxIdx > 0
         else -> FilmCatalog.fpsOptions[fpsIdx].value != 0
     }
 
+    private val styledCats = java.util.WeakHashMap<TextView,Int>()
     private fun refreshCats() {
         val c = cats ?: return
         for (position in 0 until c.childCount) {
@@ -517,12 +539,17 @@ class FilmPanel(
                 tv.visibility = if (!retinal && !editor.active && currentApplyKey() != null)
                     View.VISIBLE else View.GONE
             }
-            tv.layoutParams = LinearLayout.LayoutParams(-2, dp(48)).also { it.marginStart = dp(3); it.marginEnd = dp(3) }
-            tv.gravity = Gravity.CENTER
-            tv.setPadding(dp(8), 0, dp(8), 0)
-            tv.textSize = 14f
+            val state = if (i == cat) 2 else if (catActive(i)) 1 else 0
+            val old = styledCats.put(tv,state)
+            if (old == state) continue
+            if (old == null) {
+                tv.layoutParams = LinearLayout.LayoutParams(-2, dp(48)).also { it.marginStart = dp(3); it.marginEnd = dp(3) }
+                tv.gravity = Gravity.CENTER
+                tv.setPadding(dp(8), 0, dp(8), 0)
+                tv.textSize = 14f
+                tv.setBackgroundResource(R.drawable.tab_bg)
+            }
             tv.isSelected = i == cat
-            tv.setBackgroundResource(R.drawable.tab_bg)
             if (i == cat) {
                 tv.setTextColor(color(R.color.ice_ink))
                 tv.typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
@@ -533,10 +560,63 @@ class FilmPanel(
         }
     }
 
+    private var builtCat = -1
+    private val cells = LinkedHashMap<Int,View>()
+    private var originalCell: View? = null
+    private var retinalCell: View? = null
+    private var editorCell: View? = null
+    private var builtLuts: List<Lut> = emptyList()
+    private fun selectedIndex():Int = when (cat) {
+        0 -> bodyIdx
+        1 -> lensIdx
+        2 -> if (retinal || editor.active || lutName != null) -1 else filmIdx + 1
+        3 -> frameIdx
+        4 -> fxIdx
+        9 -> film.videoLutMode.ordinal
+        7 -> if ((act as? MainActivity)?.lutBrowsing == true || retinal || editor.active || lutName == null) -1
+            else FilmCatalog.films.size + 1 + LutStore.all().indexOfFirst { it.name == lutName }
+        else -> fpsIdx
+    }
+    private fun markCell(view:View?, selected:Boolean) {
+        val cell = view as? LinearLayout ?: return
+        if (cell.isSelected == selected) return
+        cell.isSelected = selected
+        val caption = cell.getChildAt(1) as? TextView ?: return
+        if (cell.tag != null && cell.getChildAt(0) is android.widget.ImageView) {
+            caption.typeface = if (selected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        } else {
+            caption.setTextColor(color(if (selected) R.color.ice_ink else R.color.text_secondary))
+        }
+    }
+    private fun refreshSelection(followPick:Boolean=false) {
+        if (builtCat != cat || (cat == 7 && builtLuts != LutStore.all())) {
+            refreshItems(followPick); return
+        }
+        val selected = selectedIndex()
+        cells.forEach { (i,v) ->
+            markCell(v,i == selected)
+            if (cat == 9) {
+                val a = act as? MainActivity
+                val enabled = a == null || (!a.recording && !a.settingsLocked)
+                v.isEnabled = enabled
+                v.alpha = if (enabled) 1f else 0.5f
+            }
+        }
+        markCell(originalCell,!retinal && !editor.active && filmIdx < 0 && lutName == null)
+        markCell(retinalCell,retinal)
+        markCell(editorCell,editor.active)
+        if (followPick) cells[selected]?.let { focus ->
+            scroll?.post { if (focus.parent === items) scroll.scrollTo((focus.left - dp(60)).coerceAtLeast(0),0) }
+        }
+    }
+
     private fun refreshItems(followPick:Boolean=false) {
         val box = items ?: return
         box.removeAllViews()
+        cells.clear(); originalCell=null; retinalCell=null; editorCell=null; builtCat=-1
         if (root?.visibility != View.VISIBLE) return
+        builtCat=cat
+        builtLuts=if(cat==7) LutStore.all().toList() else emptyList()
         if (cat == 2) {
             val natural = !retinal && !editor.active && filmIdx < 0 && lutName == null
             box.addView(swatch("Original", "Sem filme", natural, "base", null, { it }) {
@@ -546,8 +626,8 @@ class FilmPanel(
                 filmIdx = -1
                 lutName = null
                 prefs.edit().putInt("film", -1).remove("lut").apply()
-                push(); refreshCats(); refreshItems()
-            }.apply { setHelpTip("Original", "Retira o filme e a LUT. Mantém as escolhas de lente, câmera, moldura e efeito.") })
+                push(); refreshCats(); refreshSelection()
+            }.apply { originalCell=this; setHelpTip("Original", "Retira o filme e a LUT. Mantém as escolhas de lente, câmera, moldura e efeito.") })
             val settings = retinalControls.snapshot().copy(compare = 0)
             val input709 = rec709
             box.addView(swatch("Retinal", "Segure para ajustar", retinal, "retinal/$settings/$input709",
@@ -555,8 +635,8 @@ class FilmPanel(
                     LutSampler.mapKotlin(RetinalFilm.bake(settings, input709, 9), pixels)
                 }) {
                 setRetinal(!retinal)
-                push(); refreshCats(); refreshItems()
-            }.apply { setHelpTip("Retinal","Toque para aplicar ou retirar. Segure para ajustar a cor e comparar no visor.") })
+                push(); refreshCats(); refreshSelection()
+            }.apply { retinalCell=this; setHelpTip("Retinal","Toque para aplicar ou retirar. Segure para ajustar a cor e comparar no visor.") })
         }
         if (cat == 7) {
             box.addView(chip("K-Log", "Abrir Cor", false, null) {
@@ -567,8 +647,8 @@ class FilmPanel(
             box.addView(chip("Editar", "Meu LUT", editor.active, null) {
                 useLut()
                 editor.open()
-                refreshCats(); refreshItems()
-            }.apply { setHelpTip("Meu LUT", "Abre o editor de cor.", opensControls = true) })
+                refreshCats(); refreshSelection()
+            }.apply { editorCell=this; setHelpTip("Meu LUT", "Abre o editor de cor.", opensControls = true) })
             box.addView(chip("Importar", "Arquivo .cube", false, null) { onImportLut?.invoke() }
                 .apply { setHelpTip("Importar", "Escolha uma tabela de cor no formato .cube.") })
         }
@@ -581,18 +661,11 @@ class FilmPanel(
             2 -> 1..nf
             3 -> FilmCatalog.frames.indices
             4 -> FilmCatalog.fxs.indices
+            9 -> VideoLutMode.entries.indices
             7 -> (nf + 1)..(nf + luts.size)
             else -> FilmCatalog.fpsOptions.indices
         }
-        val selected = when (cat) {
-            0 -> bodyIdx
-            1 -> lensIdx
-            2 -> if (retinal || editor.active || lutName != null) -1 else filmIdx + 1
-            3 -> frameIdx
-            4 -> fxIdx
-            7 -> if ((act as? MainActivity)?.lutBrowsing == true || retinal || editor.active) -1 else 1 + nf + luts.indexOfFirst { it.name == lutName }
-            else -> fpsIdx
-        }
+        val selected = selectedIndex()
         val order = if (cat == 2) range.toList().let { it.takeLast(FilmCatalog.APPENDED) + it.dropLast(FilmCatalog.APPENDED) }
             else range.toList()
         for (i in order) {
@@ -611,6 +684,19 @@ class FilmPanel(
                         if (LutStore.all().getOrNull(i - 1 - nf) === lut) pick(i) else refreshItems()
                     }.apply { setHelpTip(lut.name, categoryHelp(7).second) }
                 }
+                9 -> {
+                    val option = VideoLutMode.entries[i]
+                    val a = act as? MainActivity
+                    val enabled = a == null || (!a.recording && !a.settingsLocked)
+                    chip(option.label, if (option == VideoLutMode.LIGHT) "Fluidez" else "Precisão", chosen, null) { pick(i) }
+                        .apply {
+                            isEnabled = enabled
+                            alpha = if (enabled) 1f else 0.5f
+                            setHelpTip("LUT ao vivo: ${option.label}", if (option == VideoLutMode.LIGHT)
+                                "Prioriza a fluidez: cor pré-calculada, sem grão nem detalhe extra."
+                                else "Mais precisão de cor, grão e detalhe. Exige mais da GPU.")
+                        }
+                }
                 else -> {
                     val (title, sub) = when(cat) {
                         0 -> FilmCatalog.bodies[i].let { it.name to it.tag }
@@ -624,6 +710,7 @@ class FilmPanel(
                 }
             }
             if (chosen) selectedView = v
+            cells[i]=v
             box.addView(v)
         }
         val focus = if (!followPick && (cat == 2 || cat == 7)) box.getChildAt(0) else selectedView
@@ -670,6 +757,15 @@ class FilmPanel(
 
     // Toque num item para ligar; toque de novo no mesmo item para desligar.
     private fun pick(i: Int) {
+        if (cat == 9) {
+            val a = act as? MainActivity
+            if (a != null && (a.recording || a.settingsLocked)) return
+            film.selectVideoLut(VideoLutMode.entries[i])
+            refreshCats()
+            refreshSelection(true)
+            film.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+            return
+        }
         when (cat) {
             0 -> { bodyIdx = if (bodyIdx == i) -1 else i; prefs.edit().putInt("body", bodyIdx).apply() }
             1 -> {
@@ -705,7 +801,7 @@ class FilmPanel(
         }
         push()
         refreshCats()
-        refreshItems(true)
+        refreshSelection(true)
         film.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
 

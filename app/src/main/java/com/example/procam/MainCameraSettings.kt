@@ -35,10 +35,14 @@ internal fun MainActivity.setRecordingUi(on: Boolean) {
     findViewById<FrameLayout>(R.id.previewContainer).foreground = null // sem moldura: só o cronômetro indica que grava
     btnSun.visibility = if (on) View.GONE else View.VISIBLE
     btnLock.visibility = if (on) View.GONE else View.VISIBLE // gravando, a trava é o cadeado flutuante
-    floatGroup.visibility = if (on && !cleanView) View.VISIBLE else View.GONE
-    findViewById<View>(R.id.fabPull).visibility = if (on && minFocusDist > 0f) View.VISIBLE else View.GONE
+    // Keep the camera switch visible during REC, even in clean-view mode.
+    floatGroup.visibility = if (on) View.VISIBLE else View.GONE
+    for (id in intArrayOf(R.id.fabIso, R.id.fabShutter, R.id.fabFocus)) {
+        findViewById<View>(id).visibility = if (on && !cleanView) View.VISIBLE else View.GONE
+    }
     if (!on) { closeFloat(); tvLive.visibility = View.GONE }
     refreshFlipButton(on)
+    refreshFloat()
     refreshFilmUi()
     refreshChrome()
     // no layout horizontal a coluna lateral encolhe para o preview ocupar o espaço dos controles
@@ -61,11 +65,40 @@ internal fun MainActivity.closeCameraSettings() {
     refreshChrome()
 }
 
-private fun MainActivity.livePanelChip(panel: CameraSettingsPanel, page: CameraSettings) =
-    panel.chip("Painel", spLive.selectedItemPosition == 2, enabled = !settingsLocked && !recording) {
-        spLive.setSelection(if (spLive.selectedItemPosition == 2) 0 else 2)
-        openCameraSettings(page)
+/** Camera options now live in Ferramentas; retained preferences and camera paths. */
+internal fun MainActivity.refreshCaptureTools() {
+    val panel = findViewById<CameraSettingsPanel>(R.id.captureToolsPanel) ?: return
+    val photo = isPhotoMode()
+    val enabled = !recording && !settingsLocked
+    val state = listOf(photo, enabled, selfieMirror, flipWhileRecordingEnabled)
+    if (panel.tag == state) return
+    panel.tag = state
+    panel.removeAllViews()
+    if (!photo) {
+        panel.note("Frontal ↔ traseira durante o REC")
+        panel.actions(panel.chip("Virar gravando", flipWhileRecordingEnabled, enabled = enabled) {
+            if (!recording && !settingsLocked) {
+                flipWhileRecordingEnabled = !flipWhileRecordingEnabled
+                refreshFilmUi()
+                reconfigureCapture(true)
+                refreshCaptureTools()
+            }
+        }.apply { setHelpTip("Virar gravando", "Deixa trocar entre frontal e traseira sem parar o vídeo, pelo botão ⇆. A gravação passa pela GPU e não funciona com Steady, HDR ou K-Log.") })
     }
+    panel.note("Selfie (câmera frontal)")
+    panel.actions(*SelfieMirror.labels.mapIndexed { i, label ->
+        panel.chip(label, selfieMirror == i, enabled = enabled) {
+            if (!recording && !settingsLocked && selfieMirror != i) {
+                selfieMirror = i
+                if (countdownRunning) cancelCountdown()
+                applyPreviewMirror()
+                refreshFilmUi()
+                if (useFront) reconfigureCapture(true)
+                refreshCaptureTools()
+            }
+        }.apply { setHelpTip("Selfie: $label", SelfieMirror.help[i]) }
+    }.toTypedArray())
+}
 
 internal fun MainActivity.openCameraSettings(page: CameraSettings, exposure: Int = FLOAT_ISO) {
     if (recording || cleanView) return
@@ -140,60 +173,6 @@ internal fun MainActivity.openCameraSettings(page: CameraSettings, exposure: Int
                     }
                 }.toTypedArray())
             }
-            val mode = film.videoLutMode
-            panel.note("LUT ao vivo • vídeo")
-            panel.actions(*VideoLutMode.entries.map { option ->
-                panel.chip(option.label, mode == option, enabled = !recording && !settingsLocked) {
-                    film.selectVideoLut(option)
-                    openCameraSettings(page)
-                }.apply {
-                    setHelpTip("LUT ao vivo: ${option.label}", if (option == VideoLutMode.LIGHT)
-                        "Prioriza a fluidez: cor pré-calculada, sem grão nem detalhe extra."
-                        else "Mais precisão de cor, grão e detalhe. Exige mais da GPU.")
-                }
-            }.toTypedArray())
-            panel.note(if (mode == VideoLutMode.LIGHT)
-                "Prioriza a fluidez do vídeo. Cor pré-calculada sem grão ou detalhe extra."
-                else "Mais precisão de cor, grão e detalhe do look. Exige mais da GPU.")
-            if (!isPhotoMode()) {
-                if (hdrMode == 0) {
-                    // Muda apenas o controle existente. Não reconfigura o codec nem o FPS.
-                    val allowBitrate = !settingsLocked && !recording && !adv.usesQualityTarget
-                    panel.actions(
-                        panel.chip("20 Mbps", bitrate == 20_000_000, enabled = allowBitrate) {
-                            sbBitrate.progress = 2
-                            openCameraSettings(page)
-                        },
-                        panel.chip("100 Mbps", bitrate == 100_000_000, enabled = allowBitrate) {
-                            sbBitrate.progress = 18
-                            openCameraSettings(page)
-                        },
-                        livePanelChip(panel, page)
-                    )
-                } else panel.actions(livePanelChip(panel, page))
-            }
-            if (!isPhotoMode()) {
-                panel.note("Frontal ↔ traseira durante o REC")
-                panel.actions(panel.chip("Virar gravando", flipWhileRecordingEnabled, enabled = !recording && !settingsLocked) {
-                    flipWhileRecordingEnabled = !flipWhileRecordingEnabled
-                    refreshFilmUi()
-                    reconfigureCapture(true)
-                    openCameraSettings(page)
-                }.apply { setHelpTip("Virar gravando", "Deixa trocar entre frontal e traseira sem parar o vídeo, pelo botão ⇆. A gravação passa pela GPU e não funciona com Steady, HDR ou K-Log.") })
-            }
-            panel.note("Selfie (câmera frontal)")
-            panel.actions(*SelfieMirror.labels.mapIndexed { i, label ->
-                panel.chip(label, selfieMirror == i, enabled = !recording && !settingsLocked) {
-                    if (selfieMirror != i) {
-                        selfieMirror = i
-                        if (countdownRunning) cancelCountdown()
-                        applyPreviewMirror()
-                        refreshFilmUi()
-                        if (useFront) reconfigureCapture(true)
-                        openCameraSettings(page)
-                    }
-                }.apply { setHelpTip("Selfie: $label", SelfieMirror.help[i]) }
-            }.toTypedArray())
         }
         CameraSettings.ASPECT -> {
             val photo = isPhotoMode()
@@ -256,8 +235,8 @@ internal fun MainActivity.bindExposureRuler(panel: CameraSettingsPanel, target: 
         else -> source.progress
     }
     val enabled = when (target) {
-        FLOAT_ISO -> isoMax > isoMin
-        FLOAT_SHUTTER -> !swAngle.isChecked && shutterFastest > shutterSlowest
+        FLOAT_ISO -> swManual.isEnabled && isoMax > isoMin
+        FLOAT_SHUTTER -> swManual.isEnabled && !swAngle.isChecked && shutterFastest > shutterSlowest
         else -> sbEv.isEnabled
     }
     val auto = if (manual) panel.chip("Auto", !swManual.isChecked) {
@@ -292,8 +271,13 @@ internal fun MainActivity.setupFloating() {
     // gravando ficam só ISO e shutter; EV, trava de exposição e cadeado saem da tela
     fabEv.visibility = View.GONE; fabAe.visibility = View.GONE; fabLock.visibility = View.GONE
     fabLock.setOnClickListener { setLocked(!settingsLocked) }
-    fabIso.setOnClickListener { openFloat(FLOAT_ISO, swManual.isChecked, "ISO só vale no modo Manual (ative em Exposição antes de gravar)") }
-    fabShutter.setOnClickListener { openFloat(FLOAT_SHUTTER, swManual.isChecked, "Shutter só vale no modo Manual (ative em Exposição antes de gravar)") }
+    setupRecordingFocus()
+    fabIso.setOnClickListener {
+        if (recording && enableRecordingExposure(FLOAT_ISO)) openFloat(FLOAT_ISO, true, "")
+    }
+    fabShutter.setOnClickListener {
+        if (recording && enableRecordingExposure(FLOAT_SHUTTER)) openFloat(FLOAT_SHUTTER, true, "")
+    }
     fabEv.setOnClickListener {
         openFloat(FLOAT_EV, evMax > evMin, "Este aparelho não tem compensação de exposição")
     }
@@ -306,7 +290,8 @@ internal fun MainActivity.setupFloating() {
     }
     sbFloat.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
         override fun onProgressChanged(s: SeekBar?, p: Int, u: Boolean) {
-            if (!u || settingsLocked) return
+            if (!u || settingsLocked || !recordingControlsReady()) return
+            if (floatTarget != FLOAT_EV && (!swManual.isChecked || !canAdjustRecordingExposure())) return
             // o valor vai para os mesmos sliders da aba Exposição, então a gravação e as abas ficam sempre iguais
             when (floatTarget) {
                 FLOAT_ISO -> sbIso.progress = p
@@ -321,6 +306,7 @@ internal fun MainActivity.setupFloating() {
 }
 
 internal fun MainActivity.openFloat(target: Int, applicable: Boolean, why: String) {
+    if (!recordingControlsReady()) return
     if (postProfile.active) return toast("Perfil Pós · ISO e obturador travados")
     if (settingsLocked) { toast("Travado: toque no cadeado para liberar"); return }
     if (!applicable) { toast(why); return }
@@ -329,6 +315,7 @@ internal fun MainActivity.openFloat(target: Int, applicable: Boolean, why: Strin
     sbFloat.max = if (target == FLOAT_EV) sbEv.max else sliderMax
     sbFloat.progress = when (target) { FLOAT_ISO -> sbIso.progress; FLOAT_SHUTTER -> sbShutter.progress; else -> sbEv.progress }
     tvFloat.displayText = floatLabel()
+    findViewById<View>(R.id.recExposureAuto).visibility = if (target != FLOAT_EV) View.VISIBLE else View.GONE
     floatPanel.visibility = View.VISIBLE
     ui.removeCallbacks(closeFloatRunnable); ui.postDelayed(closeFloatRunnable, 3500)
 }
@@ -340,25 +327,47 @@ internal fun MainActivity.closeFloat() {
 }
 
 internal fun MainActivity.floatLabel(): String = when (floatTarget) {
-    FLOAT_ISO -> "ISO: $iso"
-    FLOAT_SHUTTER -> "Shutter: 1/$shutterDenom"
+    FLOAT_ISO -> "ISO: ${manualExposure().first}"
+    FLOAT_SHUTTER -> "Shutter: 1/${Math.round(1e9 / manualExposure().second)}"
     FLOAT_EV -> "Compensação (EV): %+.1f".format(effectiveEv * evStep)
     else -> ""
 }
 
 // Valores atuais nos botões; o que não vale no modo atual (ou com tudo travado) fica apagado
 internal fun MainActivity.refreshFloat() {
-    if (!isFabIsoReady) return
+    if (!isFabIsoReady || !isSwManualReady) return
     val man = swManual.isChecked
-    fabIso.displayText = "ISO\n$iso"
-    fabShutter.displayText = "SHUTTER\n1/$shutterDenom"
-    fabEv.displayText = "EV\n%+.1f".format(effectiveEv * evStep)
-    fabAe.displayText = if (swAeLock.isChecked) "AE\n🔒" else "AE\n🔓"
-    fabLock.displayText = if (settingsLocked) "TRAVADO" else "LIVRE"
-    fun dim(v: View, ok: Boolean) { v.alpha = if (ok && !settingsLocked) 1f else 0.70f }
-    dim(fabIso, man)
-    dim(fabShutter, man)
-    dim(fabEv, !man && evMax > evMin)
-    dim(fabAe, !man)
-    if (floatTarget != FLOAT_NONE) tvFloat.displayText = floatLabel()
+    if (recording) {
+        val ready = recordingControlsReady()
+        val available = ready && canAdjustRecordingExposure()
+        val sample = recordingControlSample()
+        val requested = if (man && isCharsReady) manualExposure() else null
+        val displayIso = requested?.first ?: sample?.iso
+        val displayExp = requested?.second ?: sample?.exposureNs
+        val isoText = displayIso?.takeIf { it > 0 }?.toString() ?: "—"
+        val shutterText = displayExp?.takeIf { it > 0L }?.let { "1/${Math.round(1e9 / it)}" } ?: "—"
+        val nextIso = "ISO\n$isoText"
+        val nextShutter = "SHUTTER\n$shutterText"
+        if (fabIso.text.toString() != nextIso) fabIso.displayText = nextIso
+        if (fabShutter.text.toString() != nextShutter) fabShutter.displayText = nextShutter
+        val exposureState = getString(if (man) R.string.rec_manual_active else R.string.rec_auto_active)
+        fabIso.contentDescription = "ISO $isoText · $exposureState"
+        fabShutter.contentDescription = "$shutterText · $exposureState"
+        fabIso.isSelected = man
+        fabShutter.isSelected = man
+        val color = getColor(if (man) R.color.ice_white else R.color.accent)
+        fabIso.setTextColor(color)
+        fabShutter.setTextColor(color)
+        fabIso.alpha = if (available && !settingsLocked) 1f else .45f
+        fabShutter.alpha = fabIso.alpha
+        fabLock.visibility = if (!cleanView && settingsLocked) View.VISIBLE else View.GONE
+        fabLock.displayText = getString(R.string.rec_unlock_short)
+        if (!ready || settingsLocked || (!available && floatTarget != FLOAT_EV)) closeFloat()
+        if (floatTarget != FLOAT_NONE) tvFloat.displayText = floatLabel()
+        refreshRecordingFocusUi()
+        refreshRecordingFlipUi()
+    } else {
+        fabLock.visibility = View.GONE
+        findViewById<View>(R.id.recFocusPanel).visibility = View.GONE
+    }
 }

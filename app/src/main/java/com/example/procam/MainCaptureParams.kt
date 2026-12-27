@@ -19,7 +19,7 @@ internal fun MainActivity.frameBuilder(cam: CameraDevice): CaptureRequest.Builde
 }
 
 internal fun MainActivity.updateRepeating() {
-    if (pendingClipStop != null || detachingClip || postProfile.changing) return
+    if (recordingControlBatch || pendingClipStop != null || detachingClip || postProfile.changing) return
     val cam = camera ?: return
     val s = session ?: return
     if (currentTargets.isEmpty()) return

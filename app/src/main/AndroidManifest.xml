@@ -15,7 +15,7 @@
         android:largeHeap="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="Kitsu"
+        android:label="${kitsuLabel}"
         android:theme="@style/Theme.ProCam">
         <activity
             android:name=".MainActivity"

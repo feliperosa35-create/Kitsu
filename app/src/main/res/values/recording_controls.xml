@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rec_manual_focus">Foco manual</string>
+    <string name="rec_flip_camera">Trocar câmera frontal/traseira</string>
+    <string name="rec_return_auto">Voltar à exposição automática</string>
+    <string name="rec_focus_near">Perto</string>
+    <string name="rec_focus_auto">Desativar foco manual</string>
+    <string name="rec_focus_unavailable">Esta câmera não oferece foco manual.</string>
+    <string name="rec_manual_unavailable">Esta câmera não oferece ISO e obturador manuais nesta configuração.</string>
+    <string name="rec_wait_camera">Aguarde a câmera estabilizar para ajustar.</string>
+    <string name="rec_flip_busy">Aguarde a troca de câmera.</string>
+    <string name="rec_flip_incompatible">Troca indisponível neste modo. Use vídeo SDR, sem Steady, K-Log ou Perfil Pós.</string>
+    <string name="rec_flip_disabled">Ative Virar gravando em Ferramentas antes de iniciar o próximo vídeo.</string>
+    <string name="rec_flip_missing">Este aparelho não oferece outra câmera compatível.</string>
+    <string name="rec_angle_disabled">Obturador manual: ajuste por ângulo desligado.</string>
+    <string name="rec_focus_value">Foco: %1$s</string>
+    <string name="rec_manual_active">Exposição manual</string>
+    <string name="rec_auto_active">Exposição automática</string>
+    <string name="rec_exposure_locked">Perfil Pós: ISO e obturador travados.</string>
+    <string name="rec_unlock_short">LIBERAR</string>
+</resources>

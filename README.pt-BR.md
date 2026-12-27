@@ -6,9 +6,19 @@ Kitsu é um projeto de câmera Android voltado à fotografia manual, vídeo cine
 
 ## Versão e instalação
 
-**1.8.0-en-pt-update-test** (versão interna 9), Android 10 / API 29 ou superior, API-alvo 36. O APK de teste em GitHub Releases é uma variante independente de teste de filme, `io.github.feliperosa35_create.kitsu.paperlab.filme.updater`, com nome Kitsu. Pode coexistir com o pacote de teste Fix 1 e não o substitui. Não é o pacote de produção `io.github.feliperosa35_create.kitsu`.
+**Instalação:** [Última release estável publicada](https://github.com/feliperosa35-create/Kitsu/releases/latest). A versão estável anterior, 1.8.1 (105), permanece disponível em sua release histórica.
 
-Inclui bibliotecas Rust para arm64-v8a, armeabi-v7a, x86_64 e x86. O Android exige a mesma assinatura para atualizar um pacote instalado. Esta versão foi assinada com chave de depuração do ambiente, não a chave de produção do titular. Se as assinaturas forem diferentes, preserve suas mídias e não desinstale a versão anterior só para forçar uma atualização. Instale apenas de fontes confiáveis.
+**Esta revisão do código:** 1.8.2 (versionCode 106), Android 10+ (API 29), alvo API 36. Nome externo **KITSU CAMERA**, nome interno KITSU; identificador de produção inalterado. GPL-3.0-only nesta revisão, com procedência declarada pelo mantenedor e dados regenerados a partir da fonte. Assinatura de produção e integridade do APK verificadas; teste físico de atualização e validação no F-Droid são etapas independentes. Veja [a auditoria](AUDITORIA_FDROID_1.8.2.md). A licença MIT das versões anteriores e os avisos de terceiros permanecem preservados.
+
+Inclui bibliotecas Rust para arm64-v8a, armeabi-v7a, x86_64 e x86. O Android exige a mesma identidade de assinatura para atualizar um pacote instalado. Preserve suas mídias antes de trocar instalações.
+
+### Controles de gravação (1.8.1)
+
+Os atalhos laterais de ISO e shutter ficaram visualmente cerca de 30% menores; os alvos de toque continuam com 48 dp. Toque em qualquer um durante o REC para ativar a exposição manual a partir da última medição AE da sessão, ajuste o slider e toque em AUTO para voltar ao automático. O botão de foco ativa o foco manual e abre o slider logo acima do REC; toque novamente para retornar ao autofoco. Câmeras de foco fixo não oferecem esse slider. O botão de troca frontal/traseira fica visível durante a gravação e a função vem preparada por padrão no vídeo SDR compatível. A opção em Ferramentas permite desligá-la antes de gravar se o custo de GPU for alto. HDR, Steady, K-Log, Perfil Pós e pares de câmeras incompatíveis restringem a troca. Durante a transição pode haver breve pausa de quadros enquanto a outra câmera abre.
+
+O botão de grades contém apenas as opções de composição. **Ferramentas** reúne espelhamento da selfie (Padrão, Espelhada, Real), troca frontal/traseira durante REC e painel ao vivo (desligado, breve, completo). **Analógico → Qualidade LUT** oferece Leve e Qualidade, utilizando a preferência já existente. Os atalhos 20/100 Mbps saíram das grades; o slider completo permanece em Vídeo.
+
+O motor analógico original foi mantido. Com efeito ativo, apenas o buffer do visor pode ser reduzido; resolução do codificador e qualidade do efeito no arquivo são independentes. Análise e amostragem ADAPT assíncronas, preparação de shaders, dimensões de visor fixas por take e cache de miniaturas reduzem trabalho desnecessário. O desempenho real depende do hardware.
 
 ## Idioma
 
@@ -41,29 +51,24 @@ O botão compacto **EN / PT**, na barra superior da câmera, indica o idioma atu
 
 ## Compatibilidade e gravação
 
-Os modos vêm das características Camera2, configurações dos streams e verificações MediaCodec; firmwares podem rejeitar combinações anunciadas. Se o filtro não conectar à gravação, é exibido um aviso em vez de iniciar silenciosamente sem o filtro. O pipeline analógico pode reduzir efeitos caros em GPUs de entrada. QHD nas taxas suportadas é permitido nos perfis compatíveis; permanecem restrições HDR, RAW, térmicas e de GPU. Temperatura severa bloqueia novo REC e nível crítico solicita parada normal.
+Os modos vêm das características Camera2, configurações dos streams e verificações MediaCodec; firmwares podem rejeitar combinações anunciadas. Se o filtro não conectar à gravação, é exibido um aviso em vez de iniciar silenciosamente sem o filtro. Em GPUs de entrada, o pipeline analógico pode reduzir a resolução ou a cadência do visor; o governador não reduz a qualidade dos efeitos no arquivo. QHD nas taxas suportadas é permitido nos perfis compatíveis; permanecem restrições HDR, RAW, térmicas e de GPU. Temperatura severa bloqueia novo REC e nível crítico solicita parada normal.
 
 Em um aparelho da classe do POCO C65, comece com SDR, 1080p a 30 ou 24 fps, H.264; ative um processador opcional por vez. Esta versão não tem certificação de compatibilidade física. Confira duração, último quadro, movimento, áudio e publicação na galeria.
 
 ## Atualizações
 
-Abra Opções → Versão. A consulta manual acessa as releases públicas do GitHub; a busca automática é opcional (uma tentativa por 24 horas, com a câmera ociosa). A seleção exige código de versão superior, pacote e certificado compatíveis, canal correto e SHA-256 do APK informado pelo GitHub. O app abre a página oficial somente mediante toque; não instala APKs silenciosamente. O canal estável é separado do teste; veja [instruções de assinatura definitiva](LEIA-ME_PUBLICAR.md). A produção 1.8.0 utiliza versionCode 100 e a chave do mantenedor.
+Abra Opções → Versão. A consulta manual acessa as releases públicas do GitHub; a busca automática é opcional (uma tentativa por 24 horas, com a câmera ociosa). A seleção exige código de versão superior, pacote e certificado compatíveis, canal correto e SHA-256 do APK informado pelo GitHub. O app abre a página oficial somente mediante toque; não instala APKs silenciosamente. O canal estável é separado do teste; veja [instruções de assinatura definitiva](LEIA-ME_PUBLICAR.md). A versão 1.8.2 utiliza versionCode 106 e exige a mesma chave da produção 1.8.1 (versionCode 105).
 
 ## Privacidade
 
 O manifesto declara CAMERA, RECORD_AUDIO e INTERNET. O verificador de atualizações consulta as releases públicas do GitHub por HTTPS, sem enviar fotos, vídeos, conta, diagnósticos ou identificadores do aparelho. A consulta automática pode ser desativada; o download é iniciado pelo usuário. As mídias são publicadas via MediaStore e as preferências ficam no aparelho. A galeria compartilha itens escolhidos pelo seletor Android. Serviços opcionais do sistema (fontes baixáveis e reconhecimento de fala) estão sujeitos ao comportamento de seus provedores. O compartilhamento envia conteúdo ao app escolhido pelo usuário. Não há declaração sobre as práticas de dados desses serviços de terceiros.
 
-## Compilação do projeto
-
-Instale SDK Android 36, ferramentas de build, JDK compatível (17 ou superior) e use o Gradle Wrapper incluído. Para a mesma variante de teste de filme com bibliotecas nativas incluídas:
-
+## Compilação desde o código-fonte
+Instale SDK 36, Build Tools 35.0.0, NDK r27c (27.2.12479018), Python 3, JDK 21, Rust 1.91.1 e os quatro targets em `rust-toolchain.toml`. A compilação padrão reconstrói o Rust pelo Cargo.lock. Não há bibliotecas .so pré-compiladas neste ZIP.
 ```sh
-./gradlew -PpaperLab -PfilmTest -PupdateLab -Prust=false :app:assembleDebug
+./gradlew -PsignExternally=true :app:assembleRelease
 ```
-
-No Windows, use `gradlew.bat`. Saída: `app/build/outputs/apk/debug/app-debug.apk`.
-
-Para recompilar a parte nativa, instale Rust, alvos Android via rustup, NDK e cargo-ndk; use `-Prust=true` (veja `app/build.gradle.kts`). As bibliotecas compartilhadas incluídas foram recompiladas do Rust atual com NDK r27c, API 29 e alinhamento de segmentos de 16 KiB. Release de produção precisa da chave privada do mantenedor e `keystore.properties`; nunca versionar esses arquivos. A variante de teste é distinta da produção. Os quatro binários nativos verificados desta versão estão incluídos para a compilação com bibliotecas prontas; para regenerá-los pelo código-fonte, use o procedimento Rust acima.
+No Windows, use gradlew.bat. O APK de produção fica sem assinatura até o proprietário assinar com sua chave original. Veja [a preparação do F-Droid](tools/fdroid/README.md). A opção -PrustOffline funciona após as dependências Cargo estarem em cache.
 
 ## Estrutura
 
@@ -80,6 +85,8 @@ Para recompilar a parte nativa, instale Rust, alvos Android via rustup, NDK e ca
 
 Esta revisão introduz o verificador de atualizações compatíveis do GitHub e o script de assinatura definitiva, preservando a correção do crash de inicialização causado pela expressão regular do seletor no ICU, retira a compilação de traduções da abertura em português e acrescenta o retorno seguro ao português e a verificação de regressão ICU. Preserva o seletor por toque, nomes analógicos neutros, binários nativos atualizados, documentação bilíngue e inventários de licenças. Testes nativos da recompilação anterior: 60 passaram, quatro ignorados pelo projeto. 1.8: seis testes Kotlin da política de atualização e três de tradução passaram. Fix 1: três testes Kotlin do catálogo de tradução passaram e 159 expressões regulares ICU geradas foram verificadas no host. Os fontes de testes Android compilaram, mas não foi possível baixar o Android instrumentado do Robolectric no ambiente; esses testes não foram executados com sucesso. Câmera, áudio, GPU e encoder não foram exercitados em hardware físico. Antes de publicar como versão estável, teste idioma, captura, salvamento, rotação, compartilhamento e estabilização em celulares reais.
 
+Nesta revisão 1.8.2, as nove LUTs exportadas e a tabela KNCS foram reproduzidas byte a byte. Os pesos SR32 foram regenerados duas vezes com dados sintéticos; 61 testes Rust passaram e 30 comparações sintéticas de renderização com os pesos anteriores ficaram idênticas. Dois APKs sem assinatura, compilados localmente inclusive em uma árvore limpa, ficaram idênticos byte a byte. Teste no buildserver F-Droid e testes físicos ainda pendentes. Veja a [auditoria](AUDITORIA_FDROID_1.8.2.md).
+
 ## Créditos e licença
 
-Veja [CONTRIBUTORS.md](CONTRIBUTORS.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) e [AUDITORIA_LICENCAS.md](AUDITORIA_LICENCAS.md). O código original do Kitsu é distribuído sob a [licença MIT](LICENSE), conforme escolha do mantenedor. Componentes e materiais de terceiros mantêm seus próprios termos; consulte os avisos. O arquivo inicial não demonstra a procedência completa de cada ativo ou contribuição, conforme limitações registradas na auditoria. Kitsu não é afiliado a marcas de câmera, filme ou edição.
+Veja [CONTRIBUTORS.md](CONTRIBUTORS.md), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) e [AUDITORIA_LICENCAS.md](AUDITORIA_LICENCAS.md). A licença para 1.8.2 é [GPL-3.0-only](LICENSE); a declaração do mantenedor e as verificações restantes estão em [LICENSE_STATUS.md](LICENSE_STATUS.md). A concessão MIT das versões previamente distribuídas permanece válida; veja o [aviso MIT histórico](licenses/KITSU_MIT_THROUGH_1.8.1.txt). Componentes e materiais de terceiros mantêm seus próprios termos; consulte os avisos. O mantenedor declarou a origem dos materiais próprios; a auditoria registra as evidências e limites da verificação independente. Kitsu não é afiliado a marcas de câmera, filme ou edição.

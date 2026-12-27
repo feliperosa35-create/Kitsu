@@ -35,7 +35,7 @@ internal class DirectLut(private val quality: Boolean = false) {
     fun supports(p: FilmParams) = p.fx == 0 &&
         p.gate == 0f && p.weave == 0f && p.flicker == 0f && p.retinalPreview == 0
 
-    fun prepare(p: FilmParams, external: Boolean, viewport: IntArray, matrix: FloatArray, kncs:Kncs): FilmProgram? {
+    fun prepare(p: FilmParams, external: Boolean, viewport: IntArray, matrix: FloatArray, kncs:Kncs, allowCompile:Boolean=true): FilmProgram? {
         val lut = p.lut ?: return null
         if (unavailable) return null
         val lens = p.dist != 0f || p.vig > 0f || p.stampKind > 0
@@ -43,6 +43,7 @@ internal class DirectLut(private val quality: Boolean = false) {
         val finish = !quality && p.grain > 0.001f
         val frame = p.frameType != 0
         val index = (if (external) 1 else 0) + (if (lens) 2 else 0) + (if (finish) 4 else 0) + (if (frame) 8 else 0)
+        if (!allowCompile && (programs[index] == null || baker == null)) return null
         return try {
             val program = programs[index] ?: FilmProgram(external, 0,
                 customFragment = fragment(external, lens, quality, edge, finish, frame), customVertex = VERTEX,

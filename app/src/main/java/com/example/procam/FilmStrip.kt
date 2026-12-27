@@ -22,7 +22,10 @@ internal class FilmStrip(
     private val worker = Executors.newSingleThreadExecutor { job ->
         Thread(job, "kitsu-thumbnails").apply { priority = Thread.MIN_PRIORITY }
     }
-    private val cache = android.util.LruCache<String, Bitmap>(16)
+    private val cache = object : android.util.LruCache<String, Bitmap>(
+        if (DeviceProfile.modestGpu) 2 * 1024 * 1024 else 4 * 1024 * 1024) {
+        override fun sizeOf(key:String, value:Bitmap) = value.allocationByteCount
+    }
     private val waiting = HashSet<String>()
     private val source: IntArray = chart()
     @Volatile private var visit = 0
@@ -42,7 +45,6 @@ internal class FilmStrip(
         if (on == open) return
         open = on
         visit++
-        cache.evictAll()
         waiting.clear()
         if (on) main.post { populate() }
         else clearImages()
@@ -97,6 +99,7 @@ internal class FilmStrip(
 
     fun dispose() {
         show(false)
+        cache.evictAll()
         worker.shutdownNow()
     }
 

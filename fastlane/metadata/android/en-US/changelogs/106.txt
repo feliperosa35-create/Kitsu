@@ -1,0 +1,4 @@
+- Launcher name: KITSU CAMERA; KITSU stays inside the app.
+- GPL-3.0-only, retaining previous MIT grants and third-party notices.
+- All nine exported LUTs regenerated without color changes.
+- Selfie weights rebuilt from synthetic training data.

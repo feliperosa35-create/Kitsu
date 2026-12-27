@@ -99,7 +99,6 @@ internal fun MainActivity.setupControls() {
     btnMarkA.setOnClickListener { focusA = sbFocus.progress; updateLabels() }
     btnMarkB.setOnClickListener { focusB = sbFocus.progress; updateLabels() }
     btnPull.setOnClickListener { pullFocus() }
-    findViewById<View>(R.id.fabPull).setOnClickListener { pullFocus() }
     spCodec.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
         override fun onItemSelected(p: AdapterView<*>?, v: android.view.View?, pos: Int, id: Long) {
             if (pos >= 2 && hdrMode != 0) { // HDR só grava em HEVC
@@ -136,7 +135,7 @@ internal fun MainActivity.updateEnabled() {
     sbIso.isEnabled = !postProfile.active && swManual.isChecked
     sbShutter.isEnabled = !postProfile.active && swManual.isChecked && !swAngle.isChecked // com o ângulo ligado, o shutter vem da aba Exposição
     sbEv.isEnabled = !postProfile.active && evMax > evMin // vale no automático (compensação) e no manual (soma ao ISO/shutter)
-    sbFocus.isEnabled = swManualFocus.isChecked
+    sbFocus.isEnabled = swManualFocus.isChecked && swManualFocus.isEnabled
     swAeLock.isEnabled = !swManual.isChecked && support.aeLock
     sbWbShift.isEnabled = !postProfile.active && spWb.selectedItemPosition == WB_LOCK
     sbZebra.isEnabled = swZebra.isChecked

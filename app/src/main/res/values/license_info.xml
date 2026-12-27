@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kitsu_licenses_title">Licenças do Kitsu</string>
+  <string name="kitsu_licenses_intro">Código próprio: GPL-3.0-only. Os avisos MIT anteriores e de terceiros são preservados. Sem garantia.</string>
+  <string name="kitsu_licenses_close">Fechar</string>
+</resources>

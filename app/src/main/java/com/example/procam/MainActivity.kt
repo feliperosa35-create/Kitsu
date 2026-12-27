@@ -178,6 +178,10 @@ class MainActivity : AppCompatActivity() {
     internal lateinit var tvFloat: TextView
     internal lateinit var sbFloat: SeekBar
     internal var floatTarget = FLOAT_NONE
+    internal var recordingControlBatch = false
+    @Volatile internal var liveRecordingSample: RecordingControlSample? = null
+    internal var autoEvBeforeManual: Int? = null
+    internal var alternateCameraPresent = false
 
     @Volatile internal var camera: CameraDevice? = null
     @Volatile internal var session: CameraCaptureSession? = null
@@ -760,8 +764,14 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
-            liveIso = r.get(CaptureResult.SENSOR_SENSITIVITY) ?: liveIso
-            liveExpNs = r.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: liveExpNs
+            if (s === session) {
+                val measuredIso = r.get(CaptureResult.SENSOR_SENSITIVITY)
+                val measuredExp = r.get(CaptureResult.SENSOR_EXPOSURE_TIME)
+                liveIso = measuredIso ?: liveIso
+                liveExpNs = measuredExp ?: liveExpNs
+                if (recording) liveRecordingSample = RecordingControlSample(
+                    s, measuredIso, measuredExp, r.get(CaptureResult.LENS_FOCUS_DISTANCE))
+            }
         }
     }
 
@@ -813,6 +823,7 @@ class MainActivity : AppCompatActivity() {
             val sec = elapsed / 1_000_000_000L
             val clock = "%02d:%02d".format(sec / 60, sec % 60)
             if (!pro.timecode) tvRecTimer.displayText = klog.timer + clock
+            refreshFloat()
             if (shutterRecording && thermalCritical()) {
                 requestClipStop()
                 toast("Temperatura crítica. Gravação interrompida para esfriar.")
@@ -871,7 +882,11 @@ class MainActivity : AppCompatActivity() {
 
     // ---------- Ferramentas de exposição ----------
     internal val ui = Handler(Looper.getMainLooper())
-    internal var analysisBmp: Bitmap? = null
+    internal var analysisRequestId = 0L
+    internal var analysisLastGoodAt = 0L
+    internal var analysisFallbackAt = 0L
+    internal var analysisCopyFailedUntil = 0L
+    internal var analysisCopyFailedSurface = 0
     internal var analysisPixels = IntArray(0)
     internal var analysisLuma = IntArray(0)
     @Volatile internal var analysisBusy = false

@@ -617,6 +617,45 @@ mod tests {
                 .all(|(&a, &b)| a.abs_diff(b) <= max_delta));
         }
     }
+    /// Synthetic end-to-end output for comparing two builds that differ only
+    /// in the embedded weights. No personal photo or external dataset.
+    #[test]
+    fn sr_model_replay() {
+        use std::io::Write;
+        let mut bytes = Vec::new();
+        for iso in [100, 800, 3200] {
+            for pattern in 0..5 {
+                let mut o = opts(160, 128, LINEAR | NEURAL);
+                o.iso = iso;
+                let a = frame(o.w, o.h, |x, y| match pattern {
+                    0 => 87.,
+                    1 => scene(x, y),
+                    2 => 128. + 72. * ((x + 0.42 * y - 80.) / 1.2).tanh(),
+                    3 => 25. + 0.8*x + 0.55*y,
+                    _ => 118. + 51. * (0.23*x + 0.78*y).sin()
+                        + 25. * (2.0*x - 1.9*y).cos(),
+                });
+                let (status, out) = run(&o, &a, Burst::default());
+                assert_eq!(status, 3);
+                assert_eq!(out.len(), o.bytes(o.dw * o.dh));
+                bytes.extend_from_slice(&out);
+                // RGBA path, with a deterministic non-neutral color variation.
+                let rgba: Vec<u8> = a[..o.w*o.h].iter().flat_map(|&v| {
+                    [v, v.saturating_sub(12), v.saturating_add(9), 255]
+                }).collect();
+                o.flags &= !NV;
+                let (status, out) = run(&o, &rgba, Burst::default());
+                assert_eq!(status, 3);
+                assert_eq!(out.len(), o.bytes(o.dw * o.dh));
+                assert!(out.chunks_exact(4).all(|v| v[3] == 255));
+                bytes.extend_from_slice(&out);
+            }
+        }
+        if let Some(path) = std::env::var_os("KITSU_SR_REPLAY_OUTPUT") {
+            let mut file = std::fs::File::create(path).unwrap();
+            file.write_all(&bytes).unwrap();
+        }
+    }
     #[test]
     #[ignore]
     fn bench_8mp() {

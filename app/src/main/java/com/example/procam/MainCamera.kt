@@ -62,6 +62,10 @@ internal fun MainActivity.openCamera() {
         }
     } catch (e: Exception) { emptyList() }
     if (usable.isEmpty()) { localizedToast(this, "Nenhuma câmera disponível neste aparelho", Toast.LENGTH_LONG).show(); return }
+    alternateCameraPresent = runCatching {
+        val facings = usable.map { mgr.getCameraCharacteristics(it).get(CameraCharacteristics.LENS_FACING) }
+        CameraCharacteristics.LENS_FACING_FRONT in facings && CameraCharacteristics.LENS_FACING_BACK in facings
+    }.getOrDefault(false)
     postProfile.leave()
     buildLenses(mgr)
     val lens = lenses.firstOrNull { it.key == lensKey } ?: lenses.firstOrNull { it.key == defaultLensKey } ?: lenses.first()
@@ -102,10 +106,7 @@ internal fun MainActivity.openCamera() {
     spLens.adapter = LocalizedArrayAdapter(this, R.layout.spinner_item, lenses.map { it.label })
     spLens.setSelection(lenses.indexOf(lens))
 
-    chars.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)?.let { isoMin = it.lower; isoMax = it.upper }
-    minFocusDist = chars.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
-    btnPull.isEnabled = minFocusDist > 0f
-    chars.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)?.let { expMin = it.lower; expMax = it.upper }
+    refreshLensManualControls()
     chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)?.let { evMin = it.lower; evMax = it.upper }
     evStep = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP)?.toFloat() ?: 0f
     sbEv.max = (evMax - evMin).coerceAtLeast(1)
@@ -139,10 +140,6 @@ internal fun MainActivity.openCamera() {
         "ISO $isoMin–$isoMax | Foco mín: %.1f D".format(minFocusDist)
     val aeOff = (chars.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_MODES) ?: intArrayOf())
         .contains(CameraMetadata.CONTROL_AE_MODE_OFF)
-    // FULL e LEVEL_3 garantem controle manual do sensor (ISO/shutter) mesmo que a lista de capacidades não o declare
-    val strongHw = level == CameraMetadata.INFO_SUPPORTED_HARDWARE_LEVEL_FULL || level == CameraMetadata.INFO_SUPPORTED_HARDWARE_LEVEL_3
-    swManual.isEnabled = manual || aeOff || strongHw
-    if (!swManual.isEnabled) swManual.isChecked = false
     val legacyHw = level == CameraMetadata.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY
     nightPhotoConfig = if (selfie.classic) readNightPhotoConfig() else null
     refreshLowLight()
@@ -181,8 +178,6 @@ internal fun MainActivity.openCamera() {
     tvInfo.append("\nAE manual permitido: $aeOff")
     if (!manual) tvInfo.append("\n⚠ Este aparelho não declara controle manual de sensor: ISO/shutter podem ser ignorados. Use a compensação EV.")
     updateEnabled()
-    swManualFocus.isEnabled = minFocusDist > 0f
-    if (minFocusDist <= 0f) swManualFocus.isChecked = false
 
     sessions.connect(mgr)
 }

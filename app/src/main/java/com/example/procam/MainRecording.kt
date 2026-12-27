@@ -230,6 +230,8 @@ internal fun MainActivity.startRecording() {
     recorder = mr
     advRec = advR
     recordedSize = size
+    liveRecordingSample = null
+    autoEvBeforeManual = null
     recording = true
     requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
     recFps = effRecFps()
@@ -263,6 +265,7 @@ internal fun MainActivity.startRecording() {
         runOnUiThread {
             if (!recording || recorder !== mrFinal || advRec !== advFinal) return@runOnUiThread
             shutterRecording = true
+            refreshFloat()
             updateShutterIcon()
             tvRecTimer.displayText = klog.timer + "00:00"
             if (forcedFps > 0) startFpsProbe(true) // confere o fps real nos primeiros segundos
@@ -278,6 +281,9 @@ internal fun MainActivity.startRecording() {
 }
 
 private fun MainActivity.showSavingClip() {
+    pullAnimator?.cancel()
+    closeFloat()
+    refreshFloat()
     ui.removeCallbacks(liveRunnable)
     ui.removeCallbacks(meterRunnable)
     tvLive.visibility = View.GONE
@@ -395,6 +401,8 @@ internal fun MainActivity.stopRecording() {
     val active = session
     recording = false
     shutterRecording = false
+    liveRecordingSample = null
+    autoEvBeforeManual = null
     recEndElapsedNs = SystemClock.elapsedRealtimeNanos()
     val stabilization = if (preparing) "" else videoStab.finish()
     val logSummary = klog.stop()

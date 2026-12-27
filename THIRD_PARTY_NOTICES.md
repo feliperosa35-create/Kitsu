@@ -1,6 +1,6 @@
 # Third-party notices / Avisos de terceiros
 
-Kitsu's original code is licensed separately under LICENSE (MIT). This notice retains third-party licenses, and does not relicense third-party code or assets. / O código original do Kitsu é licenciado separadamente em LICENSE (MIT). Este aviso preserva as licenças de terceiros, sem relicenciar código ou materiais de terceiros.
+The Kitsu 1.8.2 candidate uses GPL-3.0-only for the combined project and own materials, based on the maintainer's declaration. Prior MIT grants are preserved in licenses/KITSU_MIT_THROUGH_1.8.1.txt. This notice preserves third-party terms and does not relicense external materials. / O Kitsu 1.8.2 usa GPL-3.0-only para o projeto combinado e materiais próprios, conforme declaração do mantenedor. A MIT histórica permanece válida. Este aviso preserva as licenças e os créditos de terceiros.
 
 The resolved Android runtime dependencies and the Cargo.lock inventory, including their versions, declared licenses, and available author metadata, are in `licenses/ANDROID_RUNTIME.md` and `licenses/RUST_DEPENDENCIES.md`. The corresponding tables and collected original license notices are also shipped in the APK under `assets/third_party/`.
 

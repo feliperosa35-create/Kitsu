@@ -1,0 +1,35 @@
+# Draft recipe: disabled pending upgrade and official buildserver validation.
+Categories:
+  - Multimedia
+  - Graphics
+License: GPL-3.0-only
+AutoName: KITSU CAMERA
+SourceCode: https://github.com/feliperosa35-create/Kitsu
+IssueTracker: https://github.com/feliperosa35-create/Kitsu/issues
+Changelog: https://github.com/feliperosa35-create/Kitsu/releases
+RepoType: git
+Repo: https://github.com/feliperosa35-create/Kitsu.git
+Binaries: https://github.com/feliperosa35-create/Kitsu/releases/download/v%v/Kitsu.apk
+AllowedAPKSigningKeys: f1c95bedbea23693ba017247ae43a55a5bb2a96e38a6e9c2446c64d088694c38
+Builds:
+  - versionName: 1.8.2
+    versionCode: 106
+    disable: Pending signed upgrade test, public release tag and F-Droid validation
+    commit: v1.8.2
+    subdir: app
+    sudo:
+      - apt-get update
+      - apt-get install -y rustup build-essential python3 openjdk-21-jdk-headless
+    prebuild:
+      - rustup toolchain install 1.91.1 --profile minimal --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+      - cargo +1.91.1 fetch --manifest-path ../native/foxycore/Cargo.toml --locked
+    gradle:
+      - "yes"
+    gradleprops:
+      - rustOffline=true
+      - signExternally=true
+    ndk: 27.2.12479018
+AutoUpdateMode: None
+UpdateCheckMode: None
+CurrentVersion: 1.8.2
+CurrentVersionCode: 106

@@ -31,7 +31,8 @@ internal class SteadyPipe(val width:Int,val height:Int,count:Int=2) {
     private var film:FilmProgram?=null
     private var lite:FilmProgram?=null
     private var liteFailed=false
-    fun liteLook():FilmProgram? {
+    fun liteLook(allowCompile:Boolean=true):FilmProgram? {
+        if (!allowCompile) return lite
         if(liteFailed) return null
         return try { lite ?: FilmProgram(false,DeviceProfile.previewTaps,lite=true).also { lite=it } }
         catch(ex:RuntimeException) {

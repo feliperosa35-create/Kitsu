@@ -18,6 +18,19 @@ internal fun MainActivity.setupNewUi() {
     onBackPressedDispatcher.addCallback(this, settingsBack)
     findViewById<View>(R.id.toolPeak)?.setOnClickListener { swPeaking.isChecked = !swPeaking.isChecked }
     findViewById<View>(R.id.toolHist)?.setOnClickListener { swHist.isChecked = !swHist.isChecked }
+    findViewById<View>(R.id.btnLicenses)?.setOnClickListener {
+        val files = listOf("licenses/GPL-3.0-only.txt", "licenses/Kitsu-MIT-through-1.8.1.txt",
+            "third_party/THIRD_PARTY_NOTICES.md", "licenses/STATUS.md")
+        val terms = files.joinToString("\n\n────────\n\n") { name ->
+            runCatching { assets.open(name).bufferedReader().use { it.readText() } }.getOrDefault(name)
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.kitsu_licenses_title)
+            .setMessage(getString(R.string.kitsu_licenses_intro) + "\n\n" + terms)
+            .setPositiveButton(R.string.kitsu_licenses_close, null)
+            .show()
+    }
+
     refreshToolsUi()
     refreshChrome()
 }
@@ -110,6 +123,7 @@ internal fun MainActivity.refreshChrome() {
     for (id in intArrayOf(R.id.histogram, R.id.zebra, R.id.peaking, R.id.audioOverlay, R.id.tvLive, R.id.focusRing, R.id.nouveauOverlay)) {
         findViewById<View>(id).alpha = if (cleanView) 0f else 1f
     }
+    if (tools && sheetOpen && findViewById<View>(R.id.secFerr).visibility == View.VISIBLE) refreshCaptureTools()
     if (!tools) showCameraOptions(false)
     refreshFilmPanel()
     syncViewfinderBack()

@@ -1,0 +1,7 @@
+Kitsu is a camera app for Android with manual photo and video controls, analog looks, custom LUTs, K-Log, exposure and focus tools, and an offline Portuguese/English interface.
+
+Adjust exposure, ISO, shutter speed and manual focus when supported by the device. Access framing guides, histograms and other monitoring tools. Capture photos or videos, review saved media, and use Kitsu Steady and Selfie features when available.
+
+Hardware capabilities and available resolutions depend on the Android device and camera. Media is saved locally. An optional GitHub release checker makes HTTPS requests; the app does not automatically download or install updates.
+
+Source code and license notices are provided in the project.

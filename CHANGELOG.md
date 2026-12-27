@@ -1,5 +1,26 @@
 # Changelog / Histórico
 
+## 1.8.2 — GPLv3 and source reproducibility / GPLv3 e reprodutibilidade (versionCode 106)
+- Launcher label KITSU CAMERA; KITSU inside the application and package ID unchanged.
+- GPL-3.0-only for this revision; prior MIT grant and third-party notices retained.
+- Maintainer-confirmed origin, nine LUTs reproduced byte for byte, SR32 weights regenerated from synthetic source and new verification tools.
+- Pinned source-only Rust build; F-Droid draft recipe (disabled pending validation) and provenance audit.
+
+
+## 1.8.1 — Production candidate / Candidata estável (versionCode 105)
+- Guides / Grades: composition grids only; remove the quick 20/100 Mb/s bitrate shortcuts. The main Video bitrate slider remains.
+- Tools / Ferramentas: selfie mirroring, front/rear switching while recording and the live panel, including its report and three modes.
+- Analog / Analógico: LUT quality category with Light/Quality, retaining the existing stored choice.
+- Preserve the original analog engine and Rust binaries. Limit only preview resolution with effects, read ADAPT and monitoring samples asynchronously, warm applicable shaders, lock preview size per take and cache analog thumbnails.
+- Production APK uses the same package as 1.8.0. The existing production signing certificate is required; stable publication pending verified local signature and upgrade test.
+
+### Earlier 1.8.1 recording-controls candidate (versionCode 101)
+- Visible front/rear switch during recording, enabled by default for compatible SDR configurations; the prior Guides toggle and profile restrictions remain.
+- Compact ISO/shutter controls with 48 dp touch targets. They can enter manual exposure during recording from the active camera measurement; AUTO restores AE.
+- Replace the in-recording A/B shortcut with a manual focus toggle and slider immediately above REC. Keep pre-record A/B tools.
+- Refresh per-lens exposure/focus capability ranges on camera swaps. Protect adjustments during recording startup, switching, and finalization.
+- Production versionCode 101; isolated recording-test APK for physical testing. No native pipeline changes.
+
 ## 1.8.0 — GitHub updates / Atualizações pelo GitHub
 - New in-app public release checker, with manual and optional automatic checks.
 - Separate testing and stable channels; a newer version must match package ID, signing certificate and GitHub's APK digest.

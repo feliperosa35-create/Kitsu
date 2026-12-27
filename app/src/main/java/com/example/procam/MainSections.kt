@@ -39,6 +39,7 @@ internal fun MainActivity.applySheet() {
         sc.layoutParams = lp
     }
     sc.visibility = if (show) View.VISIBLE else View.GONE
+    if (show && findViewById<View>(R.id.secFerr).visibility == View.VISIBLE) refreshCaptureTools()
     sectionDefs.forEachIndexed { i, (h, _) -> findViewById<View>(h).isSelected = i == selectedSection }
     // com a folha fechada, o resumo ocupa o lugar dela
     findViewById<View>(R.id.tvStatus)?.visibility = if (sheetMode && !sheetOpen) View.VISIBLE else View.GONE
@@ -176,27 +177,50 @@ internal fun MainActivity.analyzeFrame() {
         else if (portrait) short else long
     val bh = if (meterSession != null) (bw * previewSize.width / previewSize.height).coerceIn(32, 432)
         else if (portrait) long else short
-    var bmp = analysisBmp
-    if (bmp == null || bmp.width != bw || bmp.height != bh) {
-        bmp = Bitmap.createBitmap(bw, bh, Bitmap.Config.ARGB_8888)
-        analysisBmp = bmp
-    }
-    source.getBitmap(bmp)
-    // Só existe um quadro em análise. A interface recebe cópias das máscaras e dos valores finais.
-    if (analysisPixels.size != bw * bh) {
-        analysisPixels = IntArray(bw * bh)
-        analysisLuma = IntArray(bw * bh)
-    }
-    val px = analysisPixels
-    val lum = analysisLuma
-    bmp.getPixels(px, 0, bw, 0, 0, bw, bh)
-    // a conta por pixel sai da thread principal (no celular fraco ela travava a tela a cada 200 ms)
+    // Bound the number of outstanding requests, including PixelCopy and CPU work.
     analysisBusy = true
+    val requestId = ++analysisRequestId
+    var awaiting = true
+    fun clearStaleTools() {
+        if (epoch != analysisGeneration || isDestroyed ||
+            android.os.SystemClock.uptimeMillis() - analysisLastGoodAt < 1500L) return
+        if (swHist.isChecked) histView.clearSample()
+        if (swPeaking.isChecked) peakView.clearSample()
+        if (swZebra.isChecked) zebraView.clearSample()
+        if (meterEnabled) { showMeter(null,null); meterSmoother.reset() }
+        showProImages(null to null)
+    }
+    fun current() = requestId == analysisRequestId && awaiting
+    ui.postDelayed({
+        if (current()) {
+            awaiting = false
+            analysisBusy = false
+            clearStaleTools()
+        }
+    }, 1500L)
     val th = zebraPercent() * 255 / 100
     val doHist = swHist.isChecked; val doZebra = swZebra.isChecked
     val pkTh = 420 - sbPeak.progress * 4; val pkColor = if (peak) peakColor() else 0
-    ioExec.execute {
+    fun consume(bmp:Bitmap?) {
+        if (!current()) { bmp?.recycle(); return }
+        awaiting = false
+        if (bmp == null || epoch != analysisGeneration || isDestroyed ||
+            (if (film.cameraAttached && film.isShown) film else texture) !== source) {
+            bmp?.recycle()
+            analysisBusy = false
+            clearStaleTools()
+            return
+        }
+        analysisLastGoodAt = android.os.SystemClock.uptimeMillis()
+        try { ioExec.execute {
         try {
+            if (analysisPixels.size != bw * bh) {
+                analysisPixels = IntArray(bw * bh)
+                analysisLuma = IntArray(bw * bh)
+            }
+            val px = analysisPixels
+            val lum = analysisLuma
+            bmp.getPixels(px, 0, bw, 0, 0, bw, bh)
             val hist = if (doHist) IntArray(256) else null
             val mask = if (doZebra) BooleanArray(px.size) else null
             for (i in px.indices) {
@@ -230,8 +254,54 @@ internal fun MainActivity.analyzeFrame() {
                 showProImages(monitor)
             }
         } catch (_: Exception) {
-        } finally { analysisBusy = false }
+        } finally { bmp.recycle(); analysisBusy = false }
+        } } catch (_: java.util.concurrent.RejectedExecutionException) {
+            bmp.recycle(); analysisBusy = false
+        }
     }
+    // PixelCopy reads the latest queued buffer asynchronously. On a device
+    // that rejects a TextureView surface, preserve tools outside REC only
+    // using an infrequent legacy read; never block the UI to read during REC.
+    fun compatibility() {
+        if (!current()) return
+        val now = android.os.SystemClock.uptimeMillis()
+        if (!recording && !film.encoderAttached && now >= analysisFallbackAt) {
+            analysisFallbackAt = now + 1000L
+            val bmp = runCatching { source.getBitmap(bw,bh) }.getOrNull()
+            consume(bmp)
+        } else consume(null)
+    }
+    fun copySurface() {
+        if (!current()) return
+        val st = source.surfaceTexture
+        if (st == null || st.isReleased) { consume(null); return }
+        val surfaceId = System.identityHashCode(st)
+        if (surfaceId == analysisCopyFailedSurface &&
+            android.os.SystemClock.uptimeMillis() < analysisCopyFailedUntil) { compatibility(); return }
+        fun failCopy() {
+            if (current()) {
+                analysisCopyFailedSurface = surfaceId
+                analysisCopyFailedUntil = android.os.SystemClock.uptimeMillis() + 3000L
+            }
+            compatibility()
+        }
+        val surface = android.view.Surface(st)
+        val bmp = Bitmap.createBitmap(bw,bh,Bitmap.Config.ARGB_8888)
+        try {
+            android.view.PixelCopy.request(surface,bmp,{ code ->
+                surface.release()
+                if (code == android.view.PixelCopy.SUCCESS) consume(bmp)
+                else { bmp.recycle(); failCopy() }
+            },ui)
+        } catch (_: Exception) {
+            surface.release(); bmp.recycle(); failCopy()
+        }
+    }
+    // The GL renderer can read the actual post-effect display image, without
+    // rendering a second copy of the look. Non-GL preview uses PixelCopy.
+    if (source !== film || !film.requestMonitor(bw,bh) { bmp ->
+            if (bmp != null) consume(bmp) else copySurface()
+        }) copySurface()
 }
 
 // ---------- Dados de vídeo para a interface ----------

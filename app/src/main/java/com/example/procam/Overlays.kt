@@ -23,6 +23,8 @@ class HistogramView(context: Context, attrs: AttributeSet? = null) : View(contex
     private val lo = Paint().apply { color = 0xFF8AB2D5.toInt(); strokeWidth = 2f } // sombras: azul médio
     private val txt = Paint().apply { color = 0xFFDCE5E9.toInt(); textSize = 24f; isAntiAlias = true; typeface = android.graphics.Typeface.MONOSPACE }
 
+    fun clearSample() { bins.fill(0); maxLog=1.0; clipHi=0f; clipLo=0f; invalidate() }
+
     fun update(h: IntArray, total: Int) {
         var mx = 1
         for (i in 0 until 256) { bins[i] = h[i]; if (h[i] > mx) mx = h[i] }
@@ -55,6 +57,8 @@ class ZebraView(context: Context, attrs: AttributeSet? = null) : View(context, a
     private var bmp: Bitmap? = null
     private val paint = Paint().apply { isFilterBitmap = false }
     private val dst = Rect()
+
+    fun clearSample() { bmp?.eraseColor(0); invalidate() }
 
     fun update(mask: BooleanArray, w: Int, h: Int) {
         var b = bmp
@@ -92,6 +96,8 @@ class PeakingView(context: Context, attrs: AttributeSet? = null) : View(context,
     private var bmp: Bitmap? = null
     private val paint = Paint().apply { isFilterBitmap = false }
     private val dst = Rect()
+
+    fun clearSample() { bmp?.eraseColor(0); invalidate() }
 
     fun update(mask: BooleanArray, w: Int, h: Int, color: Int) {
         var b = bmp

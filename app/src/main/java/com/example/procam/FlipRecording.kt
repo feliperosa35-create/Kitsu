@@ -9,8 +9,6 @@ import android.hardware.camera2.CameraMetadata
 import android.os.Build
 import android.util.Size
 import android.view.View
-import android.view.ViewGroup
-import android.widget.TextView
 
 /*
  * Virar entre frontal e traseira sem encerrar o arquivo. O gravador fica ligado à GPU; só a câmera que alimenta a
@@ -18,12 +16,13 @@ import android.widget.TextView
  */
 
 internal var MainActivity.flipWhileRecordingEnabled: Boolean
-    get() = getSharedPreferences("flip_recording", 0).getBoolean("on", false)
+    get() = getSharedPreferences("flip_recording", 0).getBoolean("on", true)
     set(value) = getSharedPreferences("flip_recording", 0).edit().putBoolean("on", value).apply()
 
 /** Preparado para virar: a gravação precisa nascer no caminho da GPU. */
-internal fun MainActivity.flipArmed() = !isPhotoMode() && flipWhileRecordingEnabled && videoCropAllowed() &&
+internal fun MainActivity.flipCompatible() = !isPhotoMode() && videoCropAllowed() &&
     !postProfile.active && !(kLogReady && klog.active) && !steadyActive()
+internal fun MainActivity.flipArmed() = alternateCameraPresent && flipWhileRecordingEnabled && flipCompatible()
 
 internal fun MainActivity.videoNeedsGpu() = videoMirrorActive() || flipArmed()
 
@@ -35,11 +34,13 @@ private fun hintFor(c: CameraCharacteristics, deviceDegrees: Int): Int {
 }
 
 internal fun MainActivity.flipDuringRecording() {
-    if (!flipArmed() || advRec == null || !film.encoderAttached) {
-        toast("Para virar gravando, ligue \"Virar gravando\" em Guias antes do REC (sem Steady, HDR ou K-Log)")
+    if (!recordingControlsReady()) { toast(getString(R.string.rec_flip_busy)); return }
+    if (!alternateCameraPresent) { toast(getString(R.string.rec_flip_missing)); return }
+    if (!flipCompatible()) { toast(getString(R.string.rec_flip_incompatible)); return }
+    if (!flipWhileRecordingEnabled || advRec == null || !film.encoderAttached) {
+        toast(getString(R.string.rec_flip_disabled))
         return
     }
-    if (!shutterRecording || clipSaving || camera == null || session == null) return
     val manager = getSystemService(Context.CAMERA_SERVICE) as CameraManager
     try {
         val facing = if (useFront) CameraCharacteristics.LENS_FACING_BACK else CameraCharacteristics.LENS_FACING_FRONT
@@ -58,12 +59,16 @@ internal fun MainActivity.flipDuringRecording() {
         val wide = sizes.filter { it.width * 9 == it.height * 16 && it.width <= videoSize.width }
         val input = wide.firstOrNull { it == videoSize } ?: wide.maxByOrNull { it.width }
             ?: return toast("A outra câmera não oferece 16:9 nesta resolução")
+        closeFloat()
+        pullAnimator?.cancel()
+        liveRecordingSample = null
         sessions.swapWhileRecording(manager, id, opened = { device -> feedRecorderFrom(device, manager, input, turn) },
             failed = {
                 stopRecording()
                 toast("Não foi possível abrir a outra câmera. O vídeo até aqui foi salvo.")
                 switchLens()
             })
+        refreshFloat()
     } catch (e: Exception) {
         android.util.Log.e("KitsuFlip", "virar gravando", e)
         toast("Não foi possível virar a câmera")
@@ -84,6 +89,12 @@ private fun MainActivity.feedRecorderFrom(device: CameraDevice, manager: CameraM
     aeRegion = null
     afLocked = false
     focusRing.visibility = View.GONE
+    // A new lens has independent exposure/AF capabilities and measurements.
+    liveRecordingSample = null
+    liveIso = 0
+    liveExpNs = 0L
+    autoEvBeforeManual = null
+    swAngle.isChecked = false
     swManual.isChecked = false
     swManualFocus.isChecked = false
     swAeLock.isChecked = false
@@ -104,16 +115,16 @@ private fun MainActivity.feedRecorderFrom(device: CameraDevice, manager: CameraM
         zoomMin = 1f
         zoomMax = minOf(chars.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f, 20f)
     }
-    chars.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)?.let { isoMin = it.lower; isoMax = it.upper }
-    chars.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)?.let { expMin = it.lower; expMax = it.upper }
+    refreshLensManualControls()
     chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)?.let { evMin = it.lower; evMax = it.upper }
     evStep = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP)?.toFloat() ?: 0f
     sbEv.max = (evMax - evMin).coerceAtLeast(1)
     sbEv.progress = -evMin
-    minFocusDist = chars.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f
     manualPost = chars.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES)
         ?.contains(CameraMetadata.REQUEST_AVAILABLE_CAPABILITIES_MANUAL_POST_PROCESSING) == true
     applyCameraSupport()
+    updateEnabled()
+    updateLabels()
 
     film.turnOutput = turn == 180
     film.mirrorFile = if (!videoMirrorActive()) 0 else if (recordOrientation % 180 != 0) 2 else 1
@@ -130,32 +141,29 @@ private fun MainActivity.feedRecorderFrom(device: CameraDevice, manager: CameraM
     createSession(device, listOf(surface), onRejected = {
         stopRecording()
         toast("A outra câmera recusou a gravação. O vídeo até aqui foi salvo.")
-    }) {}
+    }) { refreshFloat() }
 }
 
 /** Botão flutuante durante o REC (a barra de cima fica escondida). */
 internal fun MainActivity.refreshFlipButton(recordingNow: Boolean) {
-    val group = floatGroup as? ViewGroup ?: return
-    var button = group.findViewWithTag<TextView>("flip_rec")
-    if (button == null) {
-        button = TextView(this).apply {
-            tag = "flip_rec"
-            displayText = "⇆"
-            textSize = 22f
-            gravity = android.view.Gravity.CENTER
-            minWidth = dpPx(48)
-            minHeight = dpPx(48)
-            setTextColor(getColor(R.color.ice_white))
-            setBackgroundColor(0x99000000.toInt())
-            displayDescription = "Virar câmera"
-            setOnClickListener { flipDuringRecording() }
-        }
-        group.addView(button)
-    }
-    button.visibility = if (recordingNow && flipArmed()) View.VISIBLE else View.GONE
+    findViewById<View>(R.id.fabFlip).visibility = if (recordingNow) View.VISIBLE else View.GONE
     // Depois de parar, reconfigura tudo para a câmera que ficou aberta.
     if (!recordingNow && cameraFlipped) {
         cameraFlipped = false
         ui.post { switchLens() }
     }
+}
+
+internal fun MainActivity.refreshRecordingFlipUi() {
+    val button = findViewById<View>(R.id.fabFlip)
+    val able = recordingControlsReady() && flipArmed() && advRec != null && film.encoderAttached
+    // Keep it discoverable even when a profile/hardware limitation prevents switching.
+    button.alpha = if (able) 1f else .45f
+    button.contentDescription = getString(when {
+        !alternateCameraPresent -> R.string.rec_flip_missing
+        !flipCompatible() -> R.string.rec_flip_incompatible
+        !flipWhileRecordingEnabled -> R.string.rec_flip_disabled
+        !recordingControlsReady() -> R.string.rec_flip_busy
+        else -> R.string.rec_flip_camera
+    })
 }

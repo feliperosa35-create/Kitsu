@@ -500,12 +500,13 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     private var uploadBuffer: ByteBuffer? = null
     /** OpenGL ES 3: a LUT pode subir em half-float. */
     private var halfLut = false
-    // Governador de custo da gravação (ver FilmGovernor): visor reduzido/LITE e, no limite, menos efeitos no arquivo.
-    private var governor = FilmGovernor(FilmGovernor.startFor(DeviceProfile.tier, DeviceProfile.modestGpu))
+    // Governador limitado ao visor: nunca retira os efeitos do arquivo.
+    private var governor = FilmGovernor(FilmGovernor.startFor(DeviceProfile.tier, DeviceProfile.modestGpu), maxLevel = 2)
     private var progLite: FilmProgram? = null
     private var liteFailed = false
     private var lastCamNs = 0L
     private var fileDegradedToasted = false
+    private var overloadFrames = 0
     /** Quadros por segundo do ARQUIVO (o que o governador usa como orçamento). Quem grava ajusta junto de [fpsLimit]. */
     @Volatile var nominalFps = 30
     /** Resumo do governador para o painel de diagnóstico. */
@@ -514,13 +515,31 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         else governor.describe()
     @Volatile internal var compareOriginal = false
     @Volatile internal var editorFps = 0
-    private data class Probe(val input:Boolean,val limit:Int,val done:(Bitmap)->Unit)
+    private val mainSamples = android.os.Handler(android.os.Looper.getMainLooper())
+    private data class Probe(val input:Boolean,val limit:Int,val epoch:Long,val background:Boolean,val done:(Bitmap)->Unit)
+    private data class Monitor(val w:Int,val h:Int,val done:(Bitmap?)->Unit)
     private val requested = java.util.concurrent.atomic.AtomicReference<Probe?>()
-    private var pixels: ByteBuffer? = null
-    internal fun sampleFrame(input:Boolean,limit:Int,done:(Bitmap)->Unit) {
-        requested.set(Probe(input,limit.coerceIn(64,384),done))
+    private val monitor = java.util.concurrent.atomic.AtomicReference<Monitor?>()
+    private val sampleEpoch = java.util.concurrent.atomic.AtomicLong()
+    private var sampleReader: AsyncFilmSample? = null
+    private var monitorReader: AsyncFilmSample? = null
+    private var pixels: ByteBuffer? = null // compatibility fallback, outside REC only
+    internal fun sampleFrame(input:Boolean,limit:Int,background:Boolean=false,done:(Bitmap)->Unit) {
+        if (encoderAttached) return
+        val probe = Probe(input,limit.coerceIn(64,384),sampleEpoch.get(),background,done)
+        if (background) requested.compareAndSet(null,probe) else requested.set(probe)
     }
-    internal fun cancelSample() { requested.set(null) }
+    internal fun cancelSample() { sampleEpoch.incrementAndGet(); requested.set(null) }
+    internal val sampleRevision get() = sampleEpoch.get()
+    internal fun requestMonitor(w:Int,h:Int,done:(Bitmap?)->Unit):Boolean =
+        cameraAttached && isReady && monitor.compareAndSet(null,Monitor(w,h,done))
+    private fun deliver(probe:Probe, bitmap:Bitmap?) {
+        if (bitmap == null) return
+        mainSamples.post {
+            if (probe.epoch == sampleEpoch.get() && !encoderAttached && cameraAttached) probe.done(bitmap)
+            else bitmap.recycle()
+        }
+    }
     private var camST: SurfaceTexture? = null
     private var camSurface: Surface? = null
     private val texMat = FloatArray(16)
@@ -566,9 +585,11 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     @Volatile private var viewH = 0
     private var appliedW = 0
     private var appliedH = 0
+    private var clipDisplayLocked = false
 
     // Reduce only the display buffer. Never alter the camera or encoder dimensions.
     private fun sizeDisplay() {
+        if (encoderAttached && clipDisplayLocked) return
         val surface = displayTarget ?: return
         val w=viewW
         val h=viewH
@@ -584,10 +605,9 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
             encoderAttached && params != null && showLook -> governor.displayPixels
             else -> 0
         }
-        val budget = when { steadyBudget == 0 -> recBudget; recBudget == 0 -> steadyBudget; else -> minOf(steadyBudget, recBudget) }
-        val scale = if (budget==0) 1.0 else kotlin.math.sqrt(budget.toDouble()/w/h).coerceAtMost(1.0)
-        val a=(w*scale).toInt().coerceAtLeast(1)
-        val b=(h*scale).toInt().coerceAtLeast(1)
+        val budget = PreviewFlowPolicy.budget(showLook && (params?.fx ?: 0) != 0,
+            DeviceProfile.modestGpu || DeviceProfile.tier == DeviceProfile.Tier.BASIC, recBudget, steadyBudget)
+        val (a,b) = PreviewFlowPolicy.size(w,h,budget)
         if (appliedW==a && appliedH==b) return
         if (runCatching { surface.setDefaultBufferSize(a,b) }.isSuccess) {
             appliedW=a; appliedH=b
@@ -631,6 +651,8 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
                 appliedW=w; appliedH=h
                 val e = EglCore(st,preferEs3=true)
                 allowPipe=GLES20.glGetString(GLES20.GL_VERSION)?.startsWith("OpenGL ES 3")==true
+                sampleReader = if (allowPipe) AsyncFilmSample() else null
+                monitorReader = if (allowPipe) AsyncFilmSample() else null
                 halfLut=allowPipe
                 pipeSupported=allowPipe
                 egl = e
@@ -694,6 +716,8 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
                         camST = s
                         camSurface = Surface(s)
                     }
+                    cancelSample()
+                    monitor.getAndSet(null)?.let { r -> mainSamples.post { r.done(null) } }
                     camST?.setDefaultBufferSize(bw, bh)
                     clearPipe()
                     steady.reset()
@@ -728,6 +752,8 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
                 camSurface?.release()
                 camST?.release()
             } catch (_: Exception) {}
+            cancelSample()
+            monitor.getAndSet(null)?.let { r -> mainSamples.post { r.done(null) } }
             clearPipe()
             gate.reset()
             camSurface = null
@@ -742,6 +768,8 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         val e = egl ?: return
         val st = camST ?: return
         val pr = prog ?: return
+        sampleReader?.poll()
+        monitorReader?.poll()
         try {
             st.updateTexImage()
         } catch (_: Exception) { return }
@@ -816,6 +844,10 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
 
 
     private fun swapDisplay(e:EglCore) {
+        monitor.getAndSet(null)?.let { request ->
+            val done: (Bitmap?) -> Unit = { bmp -> mainSamples.post { request.done(bmp) } }
+            if (monitorReader?.submit(request.w,request.h,sz[0],sz[1],null,done) != true) done(null)
+        }
         if (e.swap() && encoderAttached && showLook) rates.previews++
     }
 
@@ -931,28 +963,35 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         // A sonda e o cálculo do cubo usam o interpolador tetraédrico da LUT original.
         if (requested.get() != null) filterLiveTable(false)
         // Amostra pequena sob demanda, antes de redesenhar o visor inteiro. Não entra no codificador.
-        requested.getAndSet(null)?.let { probe ->
+        if (sampleReader?.busy != true) requested.getAndSet(null)?.let { probe ->
             if (!encoderAttached) {
                 val scale=minOf(1f, probe.limit.toFloat()/maxOf(sz[0],sz[1]))
                 val w=maxOf(1,(sz[0]*scale).toInt())
                 val h=maxOf(1,(sz[1]*scale).toInt())
-                try {
-                    GLES20.glViewport(0,0,w,h)
+                val draw = {
                     pr.draw(p,aspect,seed,texMat,-1f,FilmStamp.rect(p.stampKind),dust,FilmProgram.IDENT2,aspect,0.05f,motion,probe.input,kncs=frameColor)
-                    val buffer=pixels?.takeIf { it.capacity()>=w*h*4 }
-                        ?: ByteBuffer.allocateDirect(w*h*4).also { pixels=it }
-                    buffer.clear()
-                    GLES20.glReadPixels(0,0,w,h,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,buffer)
-                    buffer.rewind()
-                    val bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
-                    bitmap.copyPixelsFromBuffer(buffer)
-                    post { probe.done(bitmap) }
-                } finally { GLES20.glViewport(0,0,sz[0],sz[1]) }
+                }
+                if (sampleReader?.submit(w,h,sz[0],sz[1],draw) { deliver(probe,it) } != true) {
+                    // Keep ADAPT and the editor functional on ES2 / failed PBO drivers.
+                    // Never perform this compatibility read during recording.
+                    try {
+                        GLES20.glViewport(0,0,w,h)
+                        draw()
+                        val buffer=pixels?.takeIf { it.capacity()>=w*h*4 }
+                            ?: ByteBuffer.allocateDirect(w*h*4).also { pixels=it }
+                        buffer.clear()
+                        GLES20.glReadPixels(0,0,w,h,GLES20.GL_RGBA,GLES20.GL_UNSIGNED_BYTE,buffer)
+                        buffer.rewind()
+                        val bitmap=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888)
+                        bitmap.copyPixelsFromBuffer(buffer)
+                        deliver(probe,bitmap)
+                    } finally { GLES20.glViewport(0,0,sz[0],sz[1]) }
+                }
             }
         }
         if(compareOriginal && !encoderAttached && copyProgram!=null) {
             copy.drawCopy(texMat)
-            e.swap()
+            swapDisplay(e)
             return
         }
         val recording = encoderAttached
@@ -963,16 +1002,22 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         // maior, tenta o modo Leve antes do programa completo de filme.
         val eligible = !split && video && quick && directLut.supports(p)
         if (eligible) filterLiveTable(false)
-        val high = if (eligible && quality) qualityLut.prepare(p, slot == null, sz, texMat,frameColor) else null
-        val direct = high ?: if (eligible) directLut.prepare(p, slot == null, sz, texMat,frameColor) else null
-        val fast = if (quick && direct == null && !quality) livePrograms.get(slot == null) else null
+        val high = if (eligible && quality) qualityLut.prepare(p, slot == null, sz, texMat,frameColor,allowCompile=!recording) else null
+        val direct = high ?: if (eligible) directLut.prepare(p, slot == null, sz, texMat,frameColor,allowCompile=!recording) else null
+        val fast = if (quick && direct == null && !quality) livePrograms.get(slot == null,allowCompile=!recording) else null
         filterLiveTable(fast != null)
         val encoderProgram = direct ?: fast?.encoder ?:
             if (slot==null && recording && encW.toLong() * encH > 2_100_000L) progEnc ?: pr else pr
         val fullPreview = if (p.lut != null) encoderProgram else pr
-        val displayProgram = direct ?: fast?.preview ?: if (recording && governor.displayLite) {
-            (if (slot==null) liteProgram() else pipe?.liteLook()) ?: fullPreview
-        } else fullPreview
+        // Warm only the currently relevant variant before REC. If the user
+        // switches camera/format during REC, fall back to a compiled full shader.
+        if (!recording && video && p.fx == 0 && direct == null && fast == null) {
+            if (slot == null) liteProgram() else pipe?.liteLook()
+        }
+        val displayProgram = if (p.fx != 0) fullPreview else direct ?: fast?.preview ?:
+            if (recording && governor.displayLite) {
+                (if (slot==null) progLite else pipe?.liteLook(allowCompile=false)) ?: fullPreview
+            } else fullPreview
         if (recording) {
             rates.mode = when {
                 high != null -> qualityLut.description
@@ -986,7 +1031,7 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
             drawEncoder(e,encoderProgram,p,seed,dust,pts)
             GLES20.glViewport(0,0,sz[0],sz[1])
         }
-        val due = !recording || !quick || !governor.displayLite ||
+        val due = !recording || !governor.displayLite ||
             VideoRates.previewDue(time, lastPreviewNs, if (lim > 0) lim else nominalFps)
         if (due) {
             val lod = if (recording) governor.fileLod else 0f
@@ -996,7 +1041,7 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
             swapDisplay(e)
             lastPreviewNs = time
         }
-        if (recording) feedGovernor(frameStart, gapMs, lim, direct != null)
+        if (recording) feedGovernor(frameStart, gapMs, lim)
     }
 
     /** Programa LITE do visor, criado na primeira vez que o governador pede (compilar custa alguns ms; não pesa fora da gravação). */
@@ -1017,15 +1062,14 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     }
 
     // Mede o custo do quadro (CPU na thread de GL, incluindo o bloqueio das trocas de buffer, que reflete a GPU quando ela é o gargalo).
-    private fun feedGovernor(startNs: Long, gapMs: Float, limFps: Int, direct: Boolean) {
+    private fun feedGovernor(startNs: Long, gapMs: Float, limFps: Int) {
         val costMs = (SystemClock.elapsedRealtimeNanos() - startNs) / 1_000_000f
         val fps = if (limFps > 0) limFps else nominalFps.coerceIn(1, 120)
-        if (governor.onFrame(SystemClock.uptimeMillis(), costMs, 1000f / fps, gapMs)) {
-
-            if (!direct && governor.fileDegraded && !fileDegradedToasted) {
-                fileDegradedToasted = true
-                post { localizedToast(context, "Efeitos ópticos reduzidos para manter o ritmo do vídeo. A cor foi preservada.", android.widget.Toast.LENGTH_LONG).show() }
-            }
+        governor.onFrame(SystemClock.uptimeMillis(), costMs, 1000f / fps, gapMs)
+        overloadFrames = if (governor.level >= 2 && costMs > 1000f / fps * 0.85f) overloadFrames + 1 else 0
+        if (overloadFrames >= fps * 2 && !fileDegradedToasted) {
+            fileDegradedToasted = true
+            post { localizedToast(context, "GPU sobrecarregada. Reduza FPS ou resolução no próximo vídeo.", android.widget.Toast.LENGTH_LONG).show() }
         }
     }
 
@@ -1151,6 +1195,7 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         val es = encSurf
         encSurf = null
         encoderAttached = false
+        clipDisplayLocked = false
         if (e != null && es != null) {
             e.makeCurrent(e.surf)
             e.destroySurface(es)
@@ -1181,8 +1226,11 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
                     pipe?.drain() // preview samples must never be sent to a new encoder
                     steady.resetOutput()
                     governor.reset(SystemClock.uptimeMillis())
-                    lastCamNs = 0L; fileDegradedToasted = false
+                    lastCamNs = 0L; fileDegradedToasted = false; overloadFrames = 0
+                    cancelSample()
                     encoderAttached = true
+                    sizeDisplay()
+                    clipDisplayLocked = true
                     ok = true
                 }
             } catch (ex: Exception) {
@@ -1235,7 +1283,10 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         camSurface = null; camST = null; prog = null; progEnc = null; copyProgram = null; progLite = null; liteFailed = false
         logProgram = null
         lutLoaded=null; lutTex=0; pixels=null; uploadBuffer=null
-        requested.set(null)
+        cancelSample()
+        monitor.getAndSet(null)?.let { r -> mainSamples.post { r.done(null) } }
+        sampleReader?.release(); sampleReader = null
+        monitorReader?.release(); monitorReader = null
         compareOriginal=false
         egl?.release()
         egl = null

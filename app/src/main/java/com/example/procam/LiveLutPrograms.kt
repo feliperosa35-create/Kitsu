@@ -6,10 +6,11 @@ internal class LiveLutPrograms {
     private val pairs = arrayOfNulls<Pair>(2)
     private val failed = BooleanArray(2)
 
-    fun get(external: Boolean): Pair? {
+    fun get(external: Boolean, allowCompile:Boolean=true): Pair? {
         val key = if (external) 1 else 0
         if (failed[key]) return null
         pairs[key]?.let { return it }
+        if (!allowCompile) return null
         var light: FilmProgram? = null
         return try {
             val preview = FilmProgram(external, 2, lite = true, liveLut = true)

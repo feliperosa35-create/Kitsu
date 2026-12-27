@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="rec_manual_focus">Manual focus</string>
+    <string name="rec_flip_camera">Switch front/rear camera</string>
+    <string name="rec_return_auto">Return to auto exposure</string>
+    <string name="rec_focus_near">Near</string>
+    <string name="rec_focus_auto">Turn off manual focus</string>
+    <string name="rec_focus_unavailable">This camera does not offer manual focus.</string>
+    <string name="rec_manual_unavailable">This camera does not offer manual ISO and shutter in this configuration.</string>
+    <string name="rec_wait_camera">Wait for the camera to settle before adjusting.</string>
+    <string name="rec_flip_busy">Wait for the camera switch.</string>
+    <string name="rec_flip_incompatible">Camera switching is unavailable in this mode. Use SDR video without Steady, K-Log or Post profile.</string>
+    <string name="rec_flip_disabled">Enable in-recording camera switching in Tools before starting the next video.</string>
+    <string name="rec_flip_missing">This device does not offer another compatible camera.</string>
+    <string name="rec_angle_disabled">Manual shutter: shutter angle control turned off.</string>
+    <string name="rec_focus_value">Focus: %1$s</string>
+    <string name="rec_manual_active">Manual exposure</string>
+    <string name="rec_auto_active">Auto exposure</string>
+    <string name="rec_exposure_locked">Post profile: ISO and shutter are locked.</string>
+    <string name="rec_unlock_short">UNLOCK</string>
+</resources>

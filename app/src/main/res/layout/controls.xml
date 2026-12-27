@@ -32,11 +32,6 @@
       <TextView style="@style/PC.Hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/tvMoreCodecs"/>
       <TextView style="@style/PC.Status" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/tvRec"/>
     </LinearLayout>
-    <LinearLayout style="@style/PC.Card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="0dp" android:orientation="vertical">
-      <TextView style="@style/PC.Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/ui_e03366fd86d2"/>
-      <Spinner android:id="@+id/spLive" style="@style/PC.Spinner" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-      <TextView style="@style/PC.Mono" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/tvLast"/>
-    </LinearLayout>
     <LinearLayout style="@style/PC.Card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:layout_marginBottom="0dp" android:orientation="vertical">
       <TextView style="@style/PC.Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/ui_a728d804cb22"/>
       <Spinner android:id="@+id/spForceRes" style="@style/PC.Spinner" android:layout_width="match_parent" android:layout_height="wrap_content"/>
@@ -168,6 +163,12 @@
   </com.example.procam.LockableLinearLayout>
   <com.example.procam.LockableLinearLayout android:id="@+id/secFerr" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/ui_b3f3a70efb81" android:textSize="11sp" android:textColor="@color/ice_ink" android:fontFamily="sans-serif-medium" android:letterSpacing="0.24" android:paddingTop="6dp" android:paddingBottom="7dp" android:accessibilityHeading="true"/>
+    <com.example.procam.CameraSettingsPanel android:id="@+id/captureToolsPanel" style="@style/PC.Card" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginBottom="12dp"/>
+    <LinearLayout style="@style/PC.Card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp" android:orientation="vertical">
+      <TextView style="@style/PC.Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/ui_e03366fd86d2"/>
+      <Spinner android:id="@+id/spLive" style="@style/PC.Spinner" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+      <TextView style="@style/PC.Mono" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/tvLast"/>
+    </LinearLayout>
     <LinearLayout style="@style/PC.Card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="12dp" android:orientation="vertical">
       <Switch android:visibility="gone" android:id="@+id/swPortraitMeter" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="44dp" android:text="@string/ui_b79096b81a38" android:textColor="@color/text_primary" android:textSize="13sp" android:thumbTint="@color/switch_thumb" android:trackTint="@color/switch_track"/>
       <TextView android:visibility="gone" style="@style/PC.Label" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/ui_6ff8cc295fb4"/>
@@ -307,6 +308,7 @@
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/ui_9eef25343ea7" android:textSize="11sp" android:textColor="@color/ice_ink" android:fontFamily="sans-serif-medium" android:letterSpacing="0.24" android:paddingTop="6dp" android:paddingBottom="7dp" android:accessibilityHeading="true"/>
     <LinearLayout style="@style/PC.Card" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="0dp" android:orientation="vertical">
       <TextView style="@style/PC.Hint" android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/tvInfo" android:textColor="@color/text_secondary" android:textSize="13sp"/>
+      <Button android:id="@+id/btnLicenses" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="48dp" android:text="@string/kitsu_licenses_title" android:textAllCaps="false"/>
     </LinearLayout>
   </com.example.procam.LockableLinearLayout>
 </LinearLayout>

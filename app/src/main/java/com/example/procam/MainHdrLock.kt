@@ -77,6 +77,8 @@ internal fun MainActivity.setLocked(on: Boolean) {
     btnLock.setImageResource(if (on) R.drawable.ic_lock_closed_dark else R.drawable.ic_lock_open)
     if (on) closeFloat()
     refreshFloat()
+    if (sheetOpen && findViewById<View>(R.id.secFerr).visibility == View.VISIBLE) refreshCaptureTools()
+    refreshFilmPanel()
 }
 
 // Configuração para sol forte: -1 EV com curva que comprime as luzes, 100 Mbps HEVC, balanço de branco luz do dia,

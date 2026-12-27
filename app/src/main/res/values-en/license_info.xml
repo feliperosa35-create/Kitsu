@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="kitsu_licenses_title">Kitsu licenses</string>
+  <string name="kitsu_licenses_intro">Original code: GPL-3.0-only. Previous MIT and third-party notices are preserved. No warranty.</string>
+  <string name="kitsu_licenses_close">Close</string>
+</resources>

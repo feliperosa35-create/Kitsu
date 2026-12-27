@@ -70,6 +70,20 @@
         <TextView android:layout_width="0dp" android:layout_height="48dp" android:text="Manual" android:textSize="12sp" android:textColor="@color/ice_ink" android:id="@+id/modeManual" android:gravity="center" android:layout_weight="1" android:drawableTop="@drawable/ic_ice_manual" android:drawablePadding="1dp" android:background="@drawable/camera_segment" android:paddingTop="4dp" android:paddingBottom="2dp" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" android:visibility="visible" />
         <TextView android:layout_width="0dp" android:layout_height="48dp" android:text="@string/ui_54a83df6eb90" android:textSize="12sp" android:textColor="@color/ice_ink" android:id="@+id/btnAudio" android:gravity="center" android:layout_weight="1" android:drawableTop="@drawable/ic_ice_mic" android:drawablePadding="1dp" android:background="@drawable/camera_segment" android:paddingTop="4dp" android:paddingBottom="2dp" android:maxLines="1" android:includeFontPadding="false" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="9sp" android:autoSizeMaxTextSize="12sp" android:autoSizeStepGranularity="1sp" android:visibility="gone" />
       </LinearLayout>
+      <LinearLayout android:id="@+id/recFocusPanel" android:layout_width="match_parent" android:layout_height="wrap_content"
+          android:layout_marginHorizontal="20dp" android:layout_marginBottom="4dp" android:orientation="vertical"
+          android:paddingHorizontal="12dp" android:paddingTop="6dp" android:background="@drawable/float_panel_bg"
+          android:visibility="gone" android:clickable="true">
+        <TextView android:id="@+id/recFocusValue" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center" android:textColor="@color/accent" android:textSize="12sp" android:fontFamily="@font/jetbrains_mono"/>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:orientation="horizontal" android:gravity="center_vertical">
+          <TextView android:layout_width="28dp" android:layout_height="wrap_content" android:gravity="center" android:text="∞" android:textColor="@color/accent" android:textSize="16sp"/>
+          <SeekBar android:id="@+id/recFocusSeek" android:layout_width="0dp" android:layout_weight="1" android:layout_height="48dp"
+              android:max="1000" android:contentDescription="@string/rec_manual_focus" android:thumbTint="@color/accent" android:progressTint="@color/accent"/>
+          <TextView android:layout_width="44dp" android:layout_height="wrap_content" android:gravity="center"
+              android:text="@string/rec_focus_near" android:textColor="@color/accent" android:textSize="12sp"/>
+        </LinearLayout>
+      </LinearLayout>
       <FrameLayout android:layout_width="match_parent" android:layout_height="72dp" android:id="@+id/shutterRow" android:paddingHorizontal="7dp">
         <com.example.procam.PaperThumb android:id="@+id/btnGallery" android:layout_width="46dp" android:layout_height="46dp" android:layout_gravity="center_vertical|start" android:layout_marginStart="17dp" android:background="@drawable/paper_key" android:contentDescription="@string/ui_96dcc168d827" android:padding="9dp" android:scaleType="centerInside" android:src="@drawable/ic_gallery_placeholder" />
         <ImageButton android:id="@+id/btnRec" android:layout_width="66dp" android:layout_height="66dp" android:padding="16dp" android:layout_gravity="center" android:background="@drawable/camera_shutter_photo" android:contentDescription="@string/ui_0f23e2edc17e" android:scaleType="fitCenter" android:src="@drawable/kitsu_shutter" android:stateListAnimator="@null" />

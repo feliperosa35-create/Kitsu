@@ -1,0 +1,4 @@
+- Nome na lista de apps: KITSU CAMERA; KITSU permanece dentro do app.
+- GPL-3.0-only, preservando a MIT anterior e licenças de terceiros.
+- Nove LUTs regeneradas sem mudanças de cor.
+- Pesos do Selfie reconstruídos a partir de dados sintéticos.
