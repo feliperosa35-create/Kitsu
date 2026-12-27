@@ -43,7 +43,7 @@ jobs:
           docker image inspect --format '{{index .RepoDigests 0}}' registry.gitlab.com/fdroid/fdroidserver:buildserver
           # The mounted fdroiddata copy is disposable; match the container's user
           # rather than making files world-writable (rewritemeta uses atomic moves).
-          docker run --rm --user root --entrypoint /bin/chown -v "$PWD/data:/build" registry.gitlab.com/fdroid/fdroidserver:buildserver -R vagrant:vagrant /build
+          docker run --rm --user root --entrypoint /bin/chown -v "$PWD/data:/build" -v "$PWD/server:/fdroidserver-source" registry.gitlab.com/fdroid/fdroidserver:buildserver -R vagrant:vagrant /build /fdroidserver-source
           docker run --rm -u vagrant --entrypoint /bin/bash \
             -e APP_ID="$APP_ID" -e CERT_SHA="$CERT_SHA" \
             -v "$PWD/data:/build" -v "$PWD/server:/home/vagrant/fdroidserver:ro" \
