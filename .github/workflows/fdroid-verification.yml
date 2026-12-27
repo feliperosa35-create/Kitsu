@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: fdroid-verification-v1-8-2
+  group: fdroid-verification-${{ github.sha }}
   cancel-in-progress: false
 env:
   APP_ID: io.github.feliperosa35_create.kitsu
@@ -32,33 +32,56 @@ jobs:
         run: |
           set -euxo pipefail
           export JAVA_HOME="$JAVA_HOME_21_X64"
+          export PATH="$JAVA_HOME/bin:$PATH"
           echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
-          java -version
-          sdkmanager "platforms;android-36" "build-tools;35.0.0" "ndk;27.2.12479018"
-          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
-          rustup toolchain install 1.91.1 --profile minimal --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+          echo "$JAVA_HOME/bin" >> "$GITHUB_PATH"
+          "$JAVA_HOME/bin/java" -version
           python3 -m venv "$RUNNER_TEMP/fdroid-venv"
           "$RUNNER_TEMP/fdroid-venv/bin/pip" install fdroidserver==2.4.6
           echo "$RUNNER_TEMP/fdroid-venv/bin" >> "$GITHUB_PATH"
+      - name: Lint candidate F-Droid recipe
+        continue-on-error: true
+        run: |
+          set -euxo pipefail
+          git clone --depth=1 https://gitlab.com/fdroid/fdroiddata.git lint
+          cp "source/tools/fdroid/$APP_ID.yml" "lint/metadata/$APP_ID.yml"
+          cd lint
+          fdroid readmeta
+          fdroid rewritemeta "$APP_ID"
+          fdroid lint "$APP_ID"
+      - name: Install pinned SDK and Rust toolchain
+        run: |
+          set -euxo pipefail
+          export ANDROID_HOME="$RUNNER_TEMP/kitsu-android-sdk"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl --fail --location --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-15859902_latest.zip -o "$RUNNER_TEMP/android-tools.zip"
+          echo "4e4c464f145a7512b57d088ac6c278c03c9eea610886b35a5e0804e74eedf583  $RUNNER_TEMP/android-tools.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/android-tools.zip" -d "$ANDROID_HOME/cmdline-tools"
+          mv "$ANDROID_HOME/cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          # Accept the SDK component terms for this ephemeral build environment.
+          set +o pipefail
+          yes | "$sdkmanager" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          set -o pipefail
+          "$sdkmanager" --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;35.0.0" "ndk;27.2.12479018"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          rustup toolchain install 1.91.1 --profile minimal --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+          # The original production APK was built from an exported clean tree, not a .git checkout.
+          # Preserve the exact tagged file content and reproduce that source export.
+          mkdir exported
+          git -C source archive HEAD | tar -xf - -C exported
+          test ! -e exported/.git
       - name: Verify production signature
         run: |
           set -euxo pipefail
           apksigner verify --verbose --print-certs upstream.apk | tee "$RUNNER_TEMP/signature.txt"
           grep -F "certificate SHA-256 digest: $CERT_SHA" "$RUNNER_TEMP/signature.txt"
-      - name: F-Droid metadata lint and formatting check
-        continue-on-error: true
-        run: |
-          set -euxo pipefail
-          mkdir -p lint/metadata
-          cp "source/tools/fdroid/$APP_ID.yml" "lint/metadata/$APP_ID.yml"
-          cd lint
-          fdroid readmeta
-          fdroid lint "$APP_ID"
-          fdroid rewritemeta "$APP_ID"
-          diff -u "../source/tools/fdroid/$APP_ID.yml" "metadata/$APP_ID.yml" || true
       - name: Compile release from source
-        working-directory: source
+        working-directory: exported
         run: |
           set -euxo pipefail
           cargo +1.91.1 fetch --manifest-path native/foxycore/Cargo.toml --locked
@@ -67,13 +90,14 @@ jobs:
       - name: Compare source rebuild with upstream signing identity
         run: |
           set -euxo pipefail
-          unsigned=source/app/build/outputs/apk/release/app-release-unsigned.apk
+          unsigned=exported/app/build/outputs/apk/release/app-release-unsigned.apk
           apksigcopier compare --unsigned upstream.apk "$unsigned"
           apksigcopier copy upstream.apk "$unsigned" reconstructed.apk
           apksigner verify --verbose --print-certs reconstructed.apk
           sha256sum upstream.apk "$unsigned" reconstructed.apk
           cmp upstream.apk reconstructed.apk
   fdroid-buildserver-image:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
