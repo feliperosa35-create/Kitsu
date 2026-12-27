@@ -1,0 +1,129 @@
+name: F-Droid verification — Kitsu 1.8.2
+on:
+  push:
+    branches:
+      - fdroid-verification-v1.8.2
+    paths:
+      - '.github/workflows/fdroid-verification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fdroid-verification-v1-8-2
+  cancel-in-progress: false
+env:
+  APP_ID: io.github.feliperosa35_create.kitsu
+  SOURCE_COMMIT: a918b00b22038fd307a0af0334da6a8ca537e294
+  APK_SHA: 012710f81215e98b79dcbf0ce76e3eb854ae34cd646a6ae1c8015b543983a830
+  CERT_SHA: f1c95bedbea23693ba017247ae43a55a5bb2a96e38a6e9c2446c64d088694c38
+jobs:
+  independent-rebuild:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Obtain immutable public source and upstream APK
+        run: |
+          set -euxo pipefail
+          git clone --depth=1 --branch v1.8.2 https://github.com/feliperosa35-create/Kitsu.git source
+          test "$(git -C source rev-parse HEAD)" = "$SOURCE_COMMIT"
+          curl --fail --location --retry 3 https://github.com/feliperosa35-create/Kitsu/releases/download/v1.8.2/Kitsu.apk -o upstream.apk
+          echo "$APK_SHA  upstream.apk" | sha256sum -c -
+      - name: Prepare documented toolchain
+        run: |
+          set -euxo pipefail
+          export JAVA_HOME="$JAVA_HOME_21_X64"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$GITHUB_ENV"
+          java -version
+          sdkmanager "platforms;android-36" "build-tools;35.0.0" "ndk;27.2.12479018"
+          echo "$ANDROID_HOME/build-tools/35.0.0" >> "$GITHUB_PATH"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          rustup toolchain install 1.91.1 --profile minimal --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+          python3 -m venv "$RUNNER_TEMP/fdroid-venv"
+          "$RUNNER_TEMP/fdroid-venv/bin/pip" install fdroidserver==2.4.6
+          echo "$RUNNER_TEMP/fdroid-venv/bin" >> "$GITHUB_PATH"
+      - name: Verify production signature
+        run: |
+          set -euxo pipefail
+          apksigner verify --verbose --print-certs upstream.apk | tee "$RUNNER_TEMP/signature.txt"
+          grep -F "certificate SHA-256 digest: $CERT_SHA" "$RUNNER_TEMP/signature.txt"
+      - name: F-Droid metadata lint and formatting check
+        continue-on-error: true
+        run: |
+          set -euxo pipefail
+          mkdir -p lint/metadata
+          cp "source/tools/fdroid/$APP_ID.yml" "lint/metadata/$APP_ID.yml"
+          cd lint
+          fdroid readmeta
+          fdroid lint "$APP_ID"
+          fdroid rewritemeta "$APP_ID"
+          diff -u "../source/tools/fdroid/$APP_ID.yml" "metadata/$APP_ID.yml" || true
+      - name: Compile release from source
+        working-directory: source
+        run: |
+          set -euxo pipefail
+          cargo +1.91.1 fetch --manifest-path native/foxycore/Cargo.toml --locked
+          bash gradlew --no-daemon -PrustOffline=true -PsignExternally=true :app:assembleRelease
+          sha256sum app/build/outputs/apk/release/app-release-unsigned.apk
+      - name: Compare source rebuild with upstream signing identity
+        run: |
+          set -euxo pipefail
+          unsigned=source/app/build/outputs/apk/release/app-release-unsigned.apk
+          apksigcopier compare --unsigned upstream.apk "$unsigned"
+          apksigcopier copy upstream.apk "$unsigned" reconstructed.apk
+          apksigner verify --verbose --print-certs reconstructed.apk
+          sha256sum upstream.apk "$unsigned" reconstructed.apk
+          cmp upstream.apk reconstructed.apk
+  fdroid-buildserver-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Obtain public F-Droid build tooling, metadata and release
+        run: |
+          set -euxo pipefail
+          git clone --depth=1 https://gitlab.com/fdroid/fdroiddata.git data
+          git clone --depth=1 https://gitlab.com/fdroid/fdroidserver.git server
+          git clone --depth=1 --branch v1.8.2 https://github.com/feliperosa35-create/Kitsu.git source
+          test "$(git -C source rev-parse HEAD)" = "$SOURCE_COMMIT"
+          git -C data rev-parse HEAD
+          git -C server rev-parse HEAD
+          cp "source/tools/fdroid/$APP_ID.yml" "data/metadata/$APP_ID.yml"
+          # Temporary test copy only. The public tag and draft metadata remain untouched.
+          sed -i '/^    disable:/d; s/^    commit: v1.8.2$/    commit: a918b00b22038fd307a0af0334da6a8ca537e294/' "data/metadata/$APP_ID.yml"
+          curl --fail --location --retry 3 https://github.com/feliperosa35-create/Kitsu/releases/download/v1.8.2/Kitsu.apk -o data/upstream.apk
+          echo "$APK_SHA  data/upstream.apk" | sha256sum -c -
+          chmod -R a+rwX data
+      - name: Run F-Droid build and compare using the official buildserver container
+        run: |
+          set -euxo pipefail
+          docker pull registry.gitlab.com/fdroid/fdroidserver:buildserver
+          docker image inspect --format '{{index .RepoDigests 0}}' registry.gitlab.com/fdroid/fdroidserver:buildserver
+          docker run --rm -u vagrant --entrypoint /bin/bash \
+            -e APP_ID="$APP_ID" -e CERT_SHA="$CERT_SHA" \
+            -v "$PWD/data:/build" -v "$PWD/server:/home/vagrant/fdroidserver:ro" \
+            registry.gitlab.com/fdroid/fdroidserver:buildserver -lc '
+              set -eo pipefail
+              . /etc/profile
+              export fdroidserver=/home/vagrant/fdroidserver
+              export PATH="$fdroidserver:$PATH" PYTHONPATH="$fdroidserver"
+              export serverwebroot=/build
+              cd /build
+              # Provision the packages listed in the recipe if running locally in the container.
+              sudo apt-get update
+              sudo apt-get install -y rustup build-essential python3 openjdk-21-jdk-headless
+              export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+              export PATH="$JAVA_HOME/bin:$PATH"
+              java -version
+              fdroid readmeta
+              fdroid rewritemeta "$APP_ID"
+              fdroid lint "$APP_ID" || echo "Metadata lint returned warnings/errors; review before submitting."
+              fdroid build --test "$APP_ID:106"
+              unsigned="unsigned/${APP_ID}_106.apk"
+              if [ ! -f "$unsigned" ]; then unsigned="tmp/${APP_ID}_106.apk"; fi
+              test -f "$unsigned"
+              export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+              apksigner verify --verbose --print-certs upstream.apk | tee /build/cert.txt
+              grep -F "certificate SHA-256 digest: $CERT_SHA" /build/cert.txt
+              apksigcopier compare --unsigned upstream.apk "$unsigned"
+              apksigcopier copy upstream.apk "$unsigned" /build/reconstructed.apk
+              cmp upstream.apk /build/reconstructed.apk
+            '
