@@ -68,7 +68,7 @@ jobs:
               export ANDROID_HOME="${ANDROID_HOME:-/opt/android-sdk}"
               export ANDROID_SDK_ROOT="$ANDROID_HOME"
               sudo mkdir -p "$ANDROID_HOME"
-              sudo chown -R vagrant:vagrant "$ANDROID_HOME"
+              sudo chown -R "$(id -u):$(id -g)" "$ANDROID_HOME"
               command -v sdkmanager || sudo apt-get install -y sdkmanager
               sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;35.0.0" "ndk;27.2.12479018"
               ls "$ANDROID_HOME/ndk/27.2.12479018"
