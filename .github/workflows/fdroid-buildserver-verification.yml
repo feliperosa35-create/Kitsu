@@ -1,0 +1,79 @@
+name: F-Droid buildserver — Kitsu 1.8.2
+on:
+  push:
+    branches:
+      - fdroid-verification-v1.8.2
+    paths:
+      - '.github/workflows/fdroid-buildserver-verification.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fdroid-verification-${{ github.sha }}
+  cancel-in-progress: false
+env:
+  APP_ID: io.github.feliperosa35_create.kitsu
+  SOURCE_COMMIT: a918b00b22038fd307a0af0334da6a8ca537e294
+  APK_SHA: 012710f81215e98b79dcbf0ce76e3eb854ae34cd646a6ae1c8015b543983a830
+  CERT_SHA: f1c95bedbea23693ba017247ae43a55a5bb2a96e38a6e9c2446c64d088694c38
+jobs:
+  fdroid-buildserver-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Obtain public F-Droid build tooling, metadata and release
+        run: |
+          set -euxo pipefail
+          git clone --depth=1 https://gitlab.com/fdroid/fdroiddata.git data
+          git clone --depth=1 https://gitlab.com/fdroid/fdroidserver.git server
+          git clone --depth=1 --branch v1.8.2 https://github.com/feliperosa35-create/Kitsu.git source
+          test "$(git -C source rev-parse HEAD)" = "$SOURCE_COMMIT"
+          git -C data rev-parse HEAD
+          git -C server rev-parse HEAD
+          cp "source/tools/fdroid/$APP_ID.yml" "data/metadata/$APP_ID.yml"
+          # Temporary test copy only. The public tag and draft metadata remain untouched.
+          sed -i '/^    disable:/d; s/^    commit: v1.8.2$/    commit: a918b00b22038fd307a0af0334da6a8ca537e294/' "data/metadata/$APP_ID.yml"
+          curl --fail --location --retry 3 https://github.com/feliperosa35-create/Kitsu/releases/download/v1.8.2/Kitsu.apk -o data/upstream.apk
+          echo "$APK_SHA  data/upstream.apk" | sha256sum -c -
+          chmod -R a+rwX data
+      - name: Run F-Droid build and compare using the official buildserver container
+        run: |
+          set -euxo pipefail
+          docker pull registry.gitlab.com/fdroid/fdroidserver:buildserver
+          docker image inspect --format '{{index .RepoDigests 0}}' registry.gitlab.com/fdroid/fdroidserver:buildserver
+          # The mounted fdroiddata copy is disposable; match the container's user
+          # rather than making files world-writable (rewritemeta uses atomic moves).
+          docker run --rm --user root --entrypoint /bin/chown -v "$PWD/data:/build" registry.gitlab.com/fdroid/fdroidserver:buildserver -R vagrant:vagrant /build
+          docker run --rm -u vagrant --entrypoint /bin/bash \
+            -e APP_ID="$APP_ID" -e CERT_SHA="$CERT_SHA" \
+            -v "$PWD/data:/build" -v "$PWD/server:/home/vagrant/fdroidserver:ro" \
+            registry.gitlab.com/fdroid/fdroidserver:buildserver -lc '
+              set -eo pipefail
+              . /etc/profile
+              export fdroidserver=/home/vagrant/fdroidserver
+              export PATH="$fdroidserver:$PATH" PYTHONPATH="$fdroidserver"
+              export serverwebroot=/build
+              cd /build
+              chmod 600 config.yml
+              mkdir -p /build/metadata-tmp
+              export TMPDIR=/build/metadata-tmp
+              # Provision the packages listed in the recipe if running locally in the container.
+              sudo apt-get update
+              sudo apt-get install -y rustup build-essential python3 openjdk-21-jdk-headless
+              export JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
+              export PATH="$JAVA_HOME/bin:$PATH"
+              java -version
+              fdroid readmeta
+              fdroid rewritemeta "$APP_ID"
+              fdroid lint "$APP_ID" || echo "Metadata lint returned warnings/errors; review before submitting."
+              fdroid build --test "$APP_ID:106"
+              unsigned="unsigned/${APP_ID}_106.apk"
+              if [ ! -f "$unsigned" ]; then unsigned="tmp/${APP_ID}_106.apk"; fi
+              test -f "$unsigned"
+              export PATH="$ANDROID_HOME/build-tools/35.0.0:$PATH"
+              apksigner verify --verbose --print-certs upstream.apk | tee /build/cert.txt
+              grep -F "certificate SHA-256 digest: $CERT_SHA" /build/cert.txt
+              apksigcopier compare --unsigned upstream.apk "$unsigned"
+              apksigcopier copy upstream.apk "$unsigned" /build/reconstructed.apk
+              cmp upstream.apk /build/reconstructed.apk
+            '
