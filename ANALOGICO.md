@@ -1,4 +1,6 @@
-# Aba "Analógico" (FoxyCam)
+# Aba "Analógico" — histórico do motor
+
+> Na prévia 1.8.4, a categoria Efeito descrita abaixo foi substituída por Template. Os shaders antigos permanecem no código, mas o seletor não é exposto e a preferência antiga é zerada. Veja [Template](Kitsu_Template_Tecnico.md). As descrições abaixo são históricas.
 
 Arquivos novos em `app/src/main/java/com/example/procam/`:
 - `FilmShader.kt`  shader GLSL único (visor, foto revelada e vídeo)

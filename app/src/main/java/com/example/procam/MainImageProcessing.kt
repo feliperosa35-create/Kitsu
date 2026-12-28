@@ -166,7 +166,7 @@ internal fun MainActivity.savePhoto(raw: ByteArray, aspect: PhotoAspect, look: F
         val done = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
         contentResolver.update(uri, done, null, null)
         val saved = uri
-        runOnUiThread { if (unlock) photoBusy = false; setGalleryThumb(saved) }
+        runOnUiThread { if (unlock) photoBusy = false; setGalleryThumb(saved); offerTemplatePhoto(saved,suffix) }
         return true
     } catch (e: Exception) {
         val bad = uri

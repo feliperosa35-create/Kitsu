@@ -15,8 +15,8 @@ android {
         manifestPlaceholders["kitsuLabel"] = "Kitsu Camera"
         minSdk = 29
         targetSdk = 36
-        val stableVersionCode = 107
-        val stableVersionName = "1.8.3"
+        val stableVersionCode = 108
+        val stableVersionName = "1.8.4"
         versionCode = when {
             project.hasProperty("kitsuTest") -> 104
             project.hasProperty("recordingLab") -> 101
@@ -94,7 +94,10 @@ android {
         }
         release {
             // Isolated, optimized preview. Never use production signing for this package.
-            if (project.hasProperty("selfieHdrPreview")) {
+            if (project.hasProperty("templatePreview")) {
+                applicationIdSuffix = ".templatefree"
+                versionNameSuffix = "-preview.2"
+            } else if (project.hasProperty("selfieHdrPreview")) {
                 applicationIdSuffix = ".selfiehdrdetail"
                 versionNameSuffix = "-preview.4"
             } else if (project.hasProperty("kitsuTest")) {
@@ -111,7 +114,7 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             // sem keystore.properties o release sai SEM assinatura (não serve para a Play); com ele, assina com a chave de upload
-            signingConfig = if (project.hasProperty("selfieHdrPreview") || project.hasProperty("recordingPreview") || project.hasProperty("kitsuTest")) null else signingConfigs.findByName("upload")
+            signingConfig = if (project.hasProperty("templatePreview") || project.hasProperty("selfieHdrPreview") || project.hasProperty("recordingPreview") || project.hasProperty("kitsuTest")) null else signingConfigs.findByName("upload")
         }
     }
 }

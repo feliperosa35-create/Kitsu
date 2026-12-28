@@ -148,7 +148,7 @@ internal fun MainActivity.arrangeCapture(showFilm: Boolean) {
     findViewById<View>(R.id.previewReadouts).visibility =
         if (cameraSettings == null) visible else View.GONE
     findViewById<View>(R.id.analogIntensity).isEnabled = !lutBrowsing
-    findViewById<View>(R.id.intensityRow).visibility = if (lutBrowsing) View.INVISIBLE else View.VISIBLE
+    findViewById<View>(R.id.intensityRow).visibility = if(filmPanel?.templateCategory == true) View.GONE else if (lutBrowsing) View.INVISIBLE else View.VISIBLE
     val filters = findViewById<ImageButton>(R.id.modeAnalog)
     val icon = if (showFilm) R.drawable.ic_close_sheet else R.drawable.ic_ice_filters
     if (filters.tag != icon) {

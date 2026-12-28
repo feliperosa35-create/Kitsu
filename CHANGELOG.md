@@ -1,5 +1,20 @@
 # Changelog / Histórico
 
+## 1.8.4 — Release candidate / Candidata estável (versionCode 108)
+- Approved Template preview.2, now built with the production application ID. / Prévia Template aprovada, compilada com identificador de produção.
+- Publication pending original maintainer signing, signed-content verification, and in-place upgrade test. / Publicação pendente de assinatura original do mantenedor, verificação de conteúdo e teste de atualização.
+
+## 1.8.4 — Template preview.2 / Prévia Template (versionCode 108, unpublished)
+- Fifteen photographic presets (grids, sequences, backgrounds, overlays) plus the eight creative layouts. / Quinze predefinições fotográficas (grades, sequências, fundos, sobreposições) e os oito modelos criativos.
+- Free layout: one to four continuous 4:5 pages and up to twelve freely positioned frames; arrange first, then fill; separate locally saved drafts. / Modo Livre: uma a quatro páginas contínuas 4:5 e até doze quadros livres; monte primeiro, preencha depois; rascunhos separados.
+- Preview without edit guides, geometry and layer controls, and capture return after JPEG save. / Prévia sem guias, controles de geometria e camadas, retorno após salvar JPEG.
+- Isolated package for preview.2; stable and previous preview installations are untouched. / Pacote isolado; instalações anteriores preservadas.
+
+## 1.8.4 — Template preview.1 / Prévia Template (versionCode 108, unpublished)
+- Eight original layouts, local draft, document picker and Kitsu capture, touch crop, palettes, color tables and seamless JPEG carousel/panorama. / Oito modelos originais, rascunho local, importação e captura Kitsu, recorte ao toque, paletas, tabelas de cor e exportação contínua.
+- The former live stylized-effect selector is replaced by Template; previously selected effects reset to neutral. / O seletor antigo de efeitos estilizados dá lugar ao Template; efeitos antigos voltam a neutro.
+- Isolated preview package and test signing; production publication requires maintainer validation and signing. / Pacote isolado e assinatura de teste; publicação estável depende da validação e assinatura do mantenedor.
+
 ## 1.8.3 — Stable / Estável (versionCode 107, 2026-12-28)
 
 ### HDR detail / Detalhes HDR (tested in preview.4)

@@ -64,7 +64,7 @@ class FilmPanel(
         private set
     var frameIdx = prefs.getInt("frame", 0).coerceIn(0, FilmCatalog.frames.lastIndex)
         private set
-    var fxIdx = prefs.getInt("fx", 0).coerceIn(0, FilmCatalog.fxs.lastIndex)
+    var fxIdx = 0.also { if (prefs.getInt("fx",0)!=0) prefs.edit().putInt("fx",0).apply() }
         private set
     var fpsIdx = prefs.getInt("fps", 1).coerceIn(0, FilmCatalog.fpsOptions.lastIndex)
         private set
@@ -95,6 +95,7 @@ class FilmPanel(
     }
 
     private var cat = 2
+    internal val templateCategory get() = cat == 4
     fun resetCategory() { cat = 2 }
     val usingLut get() = !retinal && (lutName != null || editor.active)
 
@@ -124,7 +125,7 @@ class FilmPanel(
         a.selectMode(MainActivity.MODE_ANALOG, analogVideo = !a.isPhotoMode())
     }
 
-    private val catNames = listOf("Câmera", "Lente", "Filme", "Moldura", "Efeito", "FPS", "Cor", "Meu LUT", "Aplicação", "Qualidade LUT")
+    private val catNames = listOf("Câmera", "Lente", "Filme", "Moldura", "Template", "FPS", "Cor", "Meu LUT", "Aplicação", "Qualidade LUT")
     private val catOrder = intArrayOf(2, 1, 6, 7, 8, 0, 3, 4, 9, 5)
     private val strip = FilmStrip(scroll, items)
     internal fun pauseStrip() { adaptRevision++; strip.show(false) }
@@ -137,7 +138,7 @@ class FilmPanel(
         1 -> "Lente (analógico)" to "Escolhe a lente simulada: altera nitidez, brilho nas luzes (halação) e distorção nos cantos. Algumas pedem a câmera ultra grande-angular."
         2 -> "Filme (analógico)" to "Define cor, contraste e grão do visual de filme (dezenas de filmes e looks). ‘+ LUT’ importa um arquivo .cube pela aba Meu LUT. Vale na foto e no vídeo; segure o cartão de uma LUT para removê-la."
         3 -> "Moldura (analógico)" to "Borda de Instantânea clássica, instantânea compacta, quadrado e outras. Na foto, o arquivo sai com a moldura; no vídeo ela aparece centralizada na tela."
-        4 -> "Efeito (analógico)" to "Efeito aplicado à imagem inteira: pele suave, noite, VHS, glitch, miniatura e outros. Toque no ligado de novo para desligar."
+        4 -> "Template (analógico)" to "Escolha uma predefinição ou monte seus próprios quadros no modo Livre; fotografe e exporte a composição."
         6 -> "Cor" to "Abre os ajustes de cor, balanço de branco e perfis."
         7 -> "Meu LUT" to "Desliga o Analógico. Escolha uma LUT, edite a cor ou abra o K-Log. Segure uma LUT para removê-la."
         8 -> "Aplicação" to "Controle a força da LUT nas sombras e altas luzes e a proteção de pele."
@@ -525,7 +526,7 @@ class FilmPanel(
         8 -> !applyCur.isNeutral
         9 -> film.videoLutMode == VideoLutMode.QUALITY
         3 -> frameIdx > 0
-        4 -> fxIdx > 0
+        4 -> false
         else -> FilmCatalog.fpsOptions[fpsIdx].value != 0
     }
 
@@ -571,7 +572,7 @@ class FilmPanel(
         1 -> lensIdx
         2 -> if (retinal || editor.active || lutName != null) -1 else filmIdx + 1
         3 -> frameIdx
-        4 -> fxIdx
+        4 -> -1
         9 -> film.videoLutMode.ordinal
         7 -> if ((act as? MainActivity)?.lutBrowsing == true || retinal || editor.active || lutName == null) -1
             else FilmCatalog.films.size + 1 + LutStore.all().indexOfFirst { it.name == lutName }
@@ -616,6 +617,35 @@ class FilmPanel(
         cells.clear(); originalCell=null; retinalCell=null; editorCell=null; builtCat=-1
         if (root?.visibility != View.VISIBLE) return
         builtCat=cat
+        act.findViewById<View>(R.id.intensityRow)?.visibility = if(cat==4) View.GONE else if((act as? MainActivity)?.lutBrowsing == true) View.INVISIBLE else View.VISIBLE
+        if(cat==4) {
+            val a=act as? MainActivity ?: return
+            if(TemplateDraftStore.load(act)!=null) box.addView(chip("Continuar", "Rascunho", false, null){a.openTemplate(null)})
+            box.addView(chip("Predefinições", "Modelos", false, null){a.openTemplate("presets")})
+            box.addView(chip("Livre", "+ Quadro", false, null){a.openTemplate(FREE_TEMPLATE)})
+            for(spec in TemplateCatalog.photographic) {
+                val tile=LinearLayout(act).apply {
+                    orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER
+                    setPadding(dp(5),dp(4),dp(5),dp(4))
+                    layoutParams=LinearLayout.LayoutParams(dp(112),dp(92)).apply{marginStart=dp(3);marginEnd=dp(3)}
+                    setBackgroundResource(R.drawable.filter_tile);isFocusable=true
+                    contentDescription=spec.name+", "+spec.slots.size+" "+uiText("fotos")
+                    addView(TemplateMini(act,spec),LinearLayout.LayoutParams(-1,dp(54)))
+                    addView(TextView(act).apply{
+                        text=spec.name;gravity=Gravity.CENTER;textSize=12f
+                        setTextColor(color(R.color.ice_ink));typeface=Typeface.DEFAULT_BOLD
+                    },LinearLayout.LayoutParams(-1,-2))
+                    addView(TextView(act).apply{
+                        text=spec.slots.size.toString()+" "+uiText("fotos");gravity=Gravity.CENTER;textSize=10f
+                        setTextColor(color(R.color.text_secondary))
+                    },LinearLayout.LayoutParams(-1,-2))
+                    setOnClickListener{a.openTemplate(spec.id)}
+                }
+                box.addView(tile)
+            }
+            scroll?.post{scroll.scrollTo(0,0)}
+            return
+        }
         builtLuts=if(cat==7) LutStore.all().toList() else emptyList()
         if (cat == 2) {
             val natural = !retinal && !editor.active && filmIdx < 0 && lutName == null
@@ -660,7 +690,6 @@ class FilmPanel(
             1 -> FilmCatalog.lenses.indices
             2 -> 1..nf
             3 -> FilmCatalog.frames.indices
-            4 -> FilmCatalog.fxs.indices
             9 -> VideoLutMode.entries.indices
             7 -> (nf + 1)..(nf + luts.size)
             else -> FilmCatalog.fpsOptions.indices
@@ -702,7 +731,6 @@ class FilmPanel(
                         0 -> FilmCatalog.bodies[i].let { it.name to it.tag }
                         1 -> FilmCatalog.lenses[i].let { it.name to it.tag }
                         3 -> FilmCatalog.frames[i].let { it.name to it.tag }
-                        4 -> FilmCatalog.fxs[i].let { it.name to it.tag }
                         else -> FilmCatalog.fpsOptions[i].let { it.name to it.tag }
                     }
                     chip(title, sub, chosen, null) { pick(i) }
@@ -792,7 +820,7 @@ class FilmPanel(
                 }
             }
             3 -> { frameIdx = if (frameIdx == i) 0 else i; prefs.edit().putInt("frame", frameIdx).apply() }
-            4 -> { fxIdx = if (fxIdx == i) 0 else i; prefs.edit().putInt("fx", fxIdx).apply() }
+            4 -> return
             else -> {
                 // FPS: "Normal" (índice 1) = desligado
                 fpsIdx = if (fpsIdx == i && FilmCatalog.fpsOptions[i].value != 0) 1 else i

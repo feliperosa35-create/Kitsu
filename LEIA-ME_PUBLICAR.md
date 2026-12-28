@@ -5,6 +5,8 @@ A série estável usa `io.github.feliperosa35_create.kitsu`. A versão estável 
 o nome mostrado no launcher é Kitsu Camera e a marca interna é K I T S U.
 A versão 1.8.3 foi publicada como estável em 28/12/2026; assinatura, metadados e conteúdo do APK verificados. A tag v1.8.3 aponta para o código compilado (cd93a391dfa030696e96ee16e6e41a1fe7fb91bf).
 
+A candidata 1.8.4 (versionCode 108) usa o mesmo identificador e certificado exigido. A prévia Template foi aprovada; publique somente após assinatura de produção, verificação de conteúdo e teste de atualização.
+
 ## Instalação / Installation
 
 Obtenha o APK assinado na [release estável](https://github.com/feliperosa35-create/Kitsu/releases/latest).

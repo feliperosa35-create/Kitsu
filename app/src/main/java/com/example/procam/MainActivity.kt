@@ -453,6 +453,9 @@ class MainActivity : AppCompatActivity() {
         steadyEnabled = savedInstanceState?.getBoolean("steadyEnabled") == true
         steadyMode = if (!steadyEnabled) 0 else (savedInstanceState?.getInt("sessionSteady") ?: 0).coerceIn(0,steadyLabels.lastIndex)
         selfie.restoreSession(savedInstanceState)
+        savedInstanceState?.getString("templateCaptureId")?.let { id ->
+            templateCapture = id to savedInstanceState.getInt("templateCaptureSlot",-1)
+        }
         bindViews()
         setupControls()
         setupModernUx(savedInstanceState)
@@ -497,6 +500,9 @@ class MainActivity : AppCompatActivity() {
         out.putInt("sessionSteady",steadyMode)
         videoStab.saveSession(out)
         selfie.saveSession(out)
+        templateCapture?.let { (id,slot) ->
+            out.putString("templateCaptureId",id);out.putInt("templateCaptureSlot",slot)
+        }
     }
 
     internal var cleanView = false
@@ -504,9 +510,61 @@ class MainActivity : AppCompatActivity() {
     internal var lutBrowsing = false
     internal var dockShortcut = View.NO_ID
 
+    private var templateCapture: Pair<String,Int>? = null
+    private var templateReturnGeneration=0
+    internal fun openTemplate(id:String?,nextSlot:Int=-1,afterCapture:Boolean=false) {
+        if(recording || clipSaving || photoBusy || countdownRunning || pendingJobs.get()>0 || selfie.processing || cancelNightPhoto!=null || (kLogReady && klog.busy)) {
+            toast("Aguarde a captura atual para abrir Template");return
+        }
+        templateCapture=null
+        templateReturnGeneration++
+        startActivityForResult(Intent(this,TemplateActivity::class.java).putExtra("template",id)
+            .putExtra("nextSlot",nextSlot).putExtra("autoNext",afterCapture),TemplateActivity.REQUEST)
+    }
+    internal fun offerTemplatePhoto(uri:android.net.Uri,suffix:String) {
+        if(suffix.endsWith("_REF"))return
+        val request=templateCapture ?: return
+        templateCapture=null
+        try {
+            if(TemplateDraftStore.captured(this,request.first,request.second,uri)){
+                val draft=TemplateDraftStore.load(this,request.first)
+                if(draft!=null){
+                    val next=(1..draft.photos.size).map{(request.second+it)%draft.photos.size}
+                        .firstOrNull{draft.photos[it].uri.isBlank()} ?: request.second
+                    val gen=++templateReturnGeneration
+                    toast("Foto adicionada. Voltando ao Template.")
+                    // A gravação da imagem pode terminar antes da limpeza do worker HDR.
+                    // Só retorne quando o pipeline estiver ocioso e a Activity visível.
+                    val returnToEditor=object:Runnable{
+                        var attempts=0
+                        override fun run(){
+                            if(gen!=templateReturnGeneration||isDestroyed||isFinishing||!steadyResumed)return
+                            if(!recording&&!clipSaving&&!photoBusy&&!countdownRunning&&pendingJobs.get()==0&&!selfie.processing&&cancelNightPhoto==null&&(!kLogReady||!klog.busy)){
+                                openTemplate(request.first,next,true)
+                            }else if(++attempts<60)ui.postDelayed(this,100L)
+                            else toast("Foto adicionada. Abra Template e toque em Continuar.")
+                        }
+                    }
+                    ui.postDelayed(returnToEditor,120L)
+                }
+            }
+        } catch(_:Exception) {toast("Foto salva. Adicione-a pela galeria do Template.")}
+    }
+
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if(requestCode==TemplateActivity.REQUEST && resultCode==RESULT_OK) {
+            val id=data?.getStringExtra("captureId")
+            val slot=data?.getIntExtra("captureSlot",-1) ?: -1
+            val draft=TemplateDraftStore.load(this,id)
+            if(id!=null && draft?.id==id && slot in draft.photos.indices){
+                templateCapture=id to slot
+                chooseCaptureKind(false)
+                if(stillFormat()==FMT_RAW && !selfie.active())selectMode(MODE_ANALOG,analogVideo=false)
+                toast("Capture uma foto. Ela será adicionada ao Template.")
+            }
+        }
         if (requestCode == REQ_LUT && resultCode == RESULT_OK) data?.data?.let { filmPanel?.importLut(it) }
         if (requestCode in LutEditor.DOC_CODES) filmPanel?.lutDocument(requestCode,if(resultCode==RESULT_OK) data?.data else null)
     }

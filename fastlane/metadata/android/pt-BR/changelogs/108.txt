@@ -1,0 +1,1 @@
+Template: 15 modelos fotográficos e 8 criativos, quadros livres, 1–4 páginas contínuas, rascunhos independentes, captura e importação locais, prévia e exportação JPEG em carrossel. Motores de câmera e Rust preservados.

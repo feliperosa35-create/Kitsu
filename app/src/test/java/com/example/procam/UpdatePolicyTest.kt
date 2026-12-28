@@ -38,6 +38,20 @@ class UpdatePolicyTest {
         assertEquals(106L, UpdatePolicy.evaluate(current, stable, next)?.versionCode)
         assertNull(UpdatePolicy.evaluate(current, stable, next.copy(signer="d".repeat(64))))
     }
+    @Test fun production107To108TemplateRequiresOriginalSigner() {
+        val name = "Kitsu.apk"
+        val tag = "v1.8.4"
+        val productionCert = "f1c95bedbea23693ba017247ae43a55a5bb2a96e38a6e9c2446c64d088694c38"
+        val stable = UpdatePolicy.Release(tag, false, false, listOf(
+            UpdatePolicy.Asset(name, UpdatePolicy.assetUrl(tag,name)!!, 1000, "sha256:$checksum", true)))
+        val current = UpdatePolicy.Installed(UpdatePolicy.PRODUCTION, 107, productionCert)
+        val next = UpdatePolicy.Manifest(1, UpdatePolicy.PRODUCTION, 108, "1.8.4", name, checksum, productionCert)
+        assertEquals(108L, UpdatePolicy.evaluate(current, stable, next)?.versionCode)
+        assertNull(UpdatePolicy.evaluate(current, stable, next.copy(signer="d".repeat(64))))
+        assertNull(UpdatePolicy.evaluate(current, stable, next.copy(applicationId=UpdatePolicy.PRODUCTION+".templatefree")))
+        assertNull(UpdatePolicy.evaluate(current, stable.copy(prerelease=true), next))
+        assertNull(UpdatePolicy.evaluate(current.copy(versionCode=108), stable, next))
+    }
     @Test fun rejectsEqualOlderAndInvalidVersions() {
         assertNull(UpdatePolicy.evaluate(installed,release,m.copy(versionCode=8)))
         assertNull(UpdatePolicy.evaluate(installed,release,m.copy(versionCode=7)))
