@@ -2,3 +2,5 @@
 - Kitsu Selfie: HDR adaptativo, fusão de quadros YUV, proteção de realces, rejeição de movimento e ajuste local de luz.
 - Limites de memória e temperatura; tamanho original por padrão no HDR.
 - Seletor Automático ou 2–12 quadros HDR, refino subpixel, filtragem residual multiescala e realce sensível ao ruído.
+- Buffers NV21 nativos e diagnóstico dos limites térmicos e de memória.
+- Filtro espacial conforme apoio da fusão, bicúbica de luminância, alinhamento facial sobreposto e menos redução de ruído do ISP antes de rajadas longas.

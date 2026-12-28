@@ -26,6 +26,12 @@ object NativeCore {
     @JvmStatic external fun selfieHdr(frames:Array<ByteArray>,out:ByteArray,w:Int,h:Int,iso:Int,
         face:FloatArray,flags:Int,threads:Int,stats:IntArray):Boolean
 
+    @JvmStatic external fun selfieAllocBuffer(size:Int):java.nio.ByteBuffer?
+    @JvmStatic external fun selfieReleaseBuffer(buffer:java.nio.ByteBuffer):Boolean
+    @JvmStatic external fun selfiePrepareBuffer(buffer:java.nio.ByteBuffer,w:Int,h:Int):Boolean
+    @JvmStatic external fun selfieHdrDirect(frames:Array<java.nio.ByteBuffer>,out:ByteArray,w:Int,h:Int,iso:Int,
+        face:FloatArray,flags:Int,threads:Int,stats:IntArray):Boolean
+
     @JvmStatic external fun steadyVersion(): Int
 
     /** NV21 ou Bitmap ARGB_8888. 0 falha, 1 Lanczos, 2 fusão subpixel, 3 rede local. */

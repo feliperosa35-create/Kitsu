@@ -18,6 +18,21 @@ internal class SelfieShot(val reader:ImageReader, var count:Int, val options:Sel
     var requested=count
     val starts = HashSet<Long>()
     val waiting = HashMap<Long,ByteArray>()
+    val hdrFrames=ArrayList<HdrFrame>()
+    val hdrWaiting=HashMap<Long,HdrFrame>()
+    var directHdr=false
+    var packer:HdrNv21Packer?=null
+    var epoch=0L
+    var limit=count
+    var reasons=listOf<SelfieHdrPolicy.Reason>()
+    var diagnostic=""
+    var nrRequested:Int?=null
+    var nrReported=listOf<Int>()
+    val receivedCount get()=frames.size+hdrFrames.size
+    fun restricted(reason:SelfieHdrPolicy.Reason,newLimit:Int) {
+        limit=minOf(limit,newLimit.coerceAtLeast(1))
+        reasons=(reasons+reason).distinct()
+    }
 }
 
 internal class SelfieController(private val a:MainActivity) {
@@ -98,6 +113,44 @@ internal class SelfieController(private val a:MainActivity) {
     @Volatile var processing = false
         private set
     private var shot:SelfieShot? = null
+    private val hdrPool=HdrBufferPool()
+    private var bufferEpoch=0L
+    private fun reasonText(reason:SelfieHdrPolicy.Reason)=UiLanguage.text(when(reason) {
+        SelfieHdrPolicy.Reason.CAMERA -> "Capacidade da câmera"
+        SelfieHdrPolicy.Reason.FLASH -> "Flash ligado"
+        SelfieHdrPolicy.Reason.MOVEMENT -> "Movimento detectado"
+        SelfieHdrPolicy.Reason.EXPOSURE -> "Exposição longa"
+        SelfieHdrPolicy.Reason.THERMAL_MODERATE -> "Calor moderado"
+        SelfieHdrPolicy.Reason.THERMAL_SEVERE -> "Calor elevado"
+        SelfieHdrPolicy.Reason.HEAP -> "Memória Java insuficiente"
+        SelfieHdrPolicy.Reason.SYSTEM_MEMORY -> "Memória disponível insuficiente"
+        SelfieHdrPolicy.Reason.NATIVE_BUDGET -> "Orçamento de memória nativa"
+        SelfieHdrPolicy.Reason.ALLOCATION -> "Falha ao reservar buffer"
+        SelfieHdrPolicy.Reason.BURST -> "Rajada recusada ou incompleta"
+        SelfieHdrPolicy.Reason.THERMAL_RISE -> "Calor elevado durante a captura"
+        SelfieHdrPolicy.Reason.TIMEOUT -> "Tempo de captura excedido"
+    })
+    private fun nrName(mode:Int?)=when(mode) {
+        CameraMetadata.NOISE_REDUCTION_MODE_OFF -> "OFF"
+        CameraMetadata.NOISE_REDUCTION_MODE_MINIMAL -> "MINIMAL"
+        CameraMetadata.NOISE_REDUCTION_MODE_FAST -> "FAST"
+        CameraMetadata.NOISE_REDUCTION_MODE_HIGH_QUALITY -> "HQ"
+        CameraMetadata.NOISE_REDUCTION_MODE_ZERO_SHUTTER_LAG -> "ZSL"
+        else -> mode?.toString() ?: "—"
+    }
+    private fun hdrStatus(job:SelfieShot):String =
+        UiLanguage.text("Alvo: ${job.requested} quadros • limite: ${job.limit}")+
+            (if(job.reasons.isEmpty()) "" else "\n"+job.reasons.joinToString(" • ",transform=::reasonText))+
+            "\n"+job.diagnostic+" · NR req="+nrName(job.nrRequested)+
+            (if(job.nrReported.isEmpty()) "" else " · NR result="+job.nrReported.joinToString("/",transform=::nrName))
+    private fun releaseHdr(job:SelfieShot,keep:Boolean=false) {
+        synchronized(this) {
+            val cache=keep && job.epoch==bufferEpoch && thermal()<PowerManager.THERMAL_STATUS_MODERATE
+            job.hdrFrames.forEach { hdrPool.release(it.buffer,cache) }
+            job.hdrWaiting.values.forEach { hdrPool.release(it.buffer,false) }
+            job.hdrFrames.clear();job.hdrWaiting.clear();job.packer=null
+        }
+    }
     private var fill:View?=null
     private var oldBrightness=-1f
     fun lightDelay():Long {
@@ -434,32 +487,50 @@ internal class SelfieController(private val a:MainActivity) {
         }
         val mi=android.app.ActivityManager.MemoryInfo()
         a.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(mi)
-        // Java keeps each image; JNI copies each frame. Budget both and leave room for JPEG and UI.
-        val budget=if(hdr) SelfieHdrPolicy.memoryCap(bytes,free,mi.availMem,mi.threshold,mi.lowMemory)
-            else if(mi.lowMemory) 1
-            else ((free-32L*1024*1024)/bytes-(if(raw) 5 else 3)).coerceIn(1,8).toInt()
         val backlit=hdr && sceneBacklit
         val selection=hdrFrames()
-        val wanted=if(hdr) SelfieHdrPolicy.count(mode,iso,exp,moving,backlit,single,hot,selection)
-            else SelfieFusion.count(mode,iso,exp,moving,false,single)
+        val hdrBudget=if(hdr) SelfieHdrPolicy.memoryBudget(bytes,free,mi.availMem,mi.threshold,mi.lowMemory,
+            DeviceProfile.tier!=DeviceProfile.Tier.FULL,hdrPool.cachedBytes(),plan.active) else null
+        val decision=if(hdrBudget!=null) SelfieHdrPolicy.decision(mode,iso,exp,moving,backlit,canStack,
+            a.flashOk && a.photoFlash!=0,thermalNow,hdrBudget,selection) else null
+        val budget=hdrBudget?.count ?: if(mi.lowMemory) 1
+            else ((free-32L*1024*1024)/bytes-(if(raw) 5 else 3)).coerceIn(1,8).toInt()
+        val wanted=decision?.count ?: SelfieFusion.count(mode,iso,exp,moving,false,single)
         val srCount=if(!hdr && plan.multi && !single && !moving && !raw)
             max(wanted,if(mode==2) 3 else 4) else wanted
-        val n=minOf(budget,if(raw) (if(moving || exp>=80000000L) 2 else 4) else if(hdr) SelfieHdrPolicy.MAX_FRAMES else if(DeviceProfile.tier==DeviceProfile.Tier.LITE) 4 else 8,
+        val n=decision?.count ?: minOf(budget,if(raw) (if(moving || exp>=80000000L) 2 else 4)
+            else if(DeviceProfile.tier==DeviceProfile.Tier.LITE) 4 else 8,
             if(hot) min(3,srCount) else srCount)
         val opts=SelfieOptions(r.width,r.height,a.shotOri,iso,region(r.width,r.height),prefs.getInt("texture",0),
             prefs.getInt("noise",0),prefs.getBoolean("detail",false),prefs.getBoolean("skin",false),hdr,prefs.getBoolean("tone",false),mode=mode,bayer=raw,colorNoise=prefs.getInt("colorNoise",0),
             multi=plan.multi && !raw && !hdr && n>=3,finalDetail=plan.finalDetail,backlight=backlit)
         val job=SelfieShot(r,n,opts,a.shotAspect,prefs.getBoolean("compare",false),plan)
-        job.requested=if(hdr) SelfieHdrPolicy.requested(mode,iso,exp,backlit,selection) else n
+        job.requested=decision?.target ?: n
+        if(hdr) {
+            job.directHdr=true;job.epoch=bufferEpoch
+            job.packer=HdrNv21Packer(r.width,r.height)
+            job.reasons=decision?.reasons.orEmpty()
+            val mb=1024L*1024
+            job.diagnostic="T=$thermalNow · heap ${free/mb} MiB · RAM ${mi.availMem/mb} MiB · ${r.width}×${r.height}"
+            if(mi.lowMemory || hot) hdrPool.clear()
+        }
         if(raw) job.sensor=a.chars
         if(!raw) {
             val nr=a.chars.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES)
-            if(hdr && (n<=2 || iso>=800) && nr?.contains(CameraMetadata.NOISE_REDUCTION_MODE_FAST)==true)
-                b.set(CaptureRequest.NOISE_REDUCTION_MODE,CameraMetadata.NOISE_REDUCTION_MODE_FAST)
-            else if(!hdr && nr?.contains(CameraMetadata.NOISE_REDUCTION_MODE_MINIMAL)==true && iso<1600)
+            if(hdr) {
+                // HDR owns the burst noise policy; the separate Color preference is not modified.
+                // Keep OFF for long bursts when selected; FAST only for short bursts.
+                val fast=CameraMetadata.NOISE_REDUCTION_MODE_FAST
+                val minimal=CameraMetadata.NOISE_REDUCTION_MODE_MINIMAL
+                val off=CameraMetadata.NOISE_REDUCTION_MODE_OFF
+                val selected=SelfieHdrPolicy.noiseReduction(n,nr ?: intArrayOf(),fast,minimal,off,a.spNr.selectedItemPosition==1)
+                selected?.let { b.set(CaptureRequest.NOISE_REDUCTION_MODE,it) }
+            } else if(!hdr && nr?.contains(CameraMetadata.NOISE_REDUCTION_MODE_MINIMAL)==true && iso<1600)
                 b.set(CaptureRequest.NOISE_REDUCTION_MODE,CameraMetadata.NOISE_REDUCTION_MODE_MINIMAL)
         }
-        result.displayText=when {
+        if(hdr) job.nrRequested=b.get(CaptureRequest.NOISE_REDUCTION_MODE)
+        if(hdr) result.text=UiLanguage.text("Capturando • $n quadros")+"\n"+hdrStatus(job)
+        else result.displayText=when {
             hot -> "Carga térmica • $n quadro(s)"
             single -> "Captura de um quadro • flash ou limite do aparelho"
             budget==1 -> "Memória disponível para um quadro"
@@ -480,36 +551,121 @@ internal class SelfieController(private val a:MainActivity) {
         val requests=List(n){base}
         synchronized(this) { shot=job }
         a.ui.removeCallbacks(a.busyGuard)
-        a.ui.postDelayed({ finish(job) },(exp/1000000L*n+2500L).coerceIn(6500L,30000L))
+        a.ui.postDelayed({ timeout(job) },(exp/1000000L*n+2500L).coerceIn(6500L,30000L))
         try {
             if(n==1) s.capture(base,a.stillCb,a.handler) else s.captureBurst(requests,a.stillCb,a.handler)
         } catch(e:Exception) {
-            synchronized(this) { job.count=1 }
-            try { s.capture(base,a.stillCb,a.handler) } catch (ex:Exception) { cancel();throw ex }
+            synchronized(this) { job.count=1;job.planned=1;if(hdr) job.restricted(SelfieHdrPolicy.Reason.BURST,1) }
+            try {
+                if(hdr) {
+                    val fast=CameraMetadata.NOISE_REDUCTION_MODE_FAST
+                    val supported=a.chars.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES)
+                    if(supported?.contains(fast)==true) b.set(CaptureRequest.NOISE_REDUCTION_MODE,fast)
+                    job.nrRequested=b.get(CaptureRequest.NOISE_REDUCTION_MODE)
+                    s.capture(b.build(),a.stillCb,a.handler)
+                } else s.capture(base,a.stillCb,a.handler)
+            } catch (ex:Exception) { cancel();throw ex }
         }
         if(job.count>1) a.toast("Selfie  ·  ${job.count} quadros")
         return true
     }
 
-    @Synchronized fun cancel() { shot=null;restoreCapture() }
+    @Synchronized fun cancel() {
+        shot?.let { releaseHdr(it) };shot=null
+        bufferEpoch++;hdrPool.clear();restoreCapture()
+    }
+    @Synchronized private fun timeout(job:SelfieShot) {
+        if(shot!==job) return
+        if(job.options.hdr && job.receivedCount<job.count)
+            job.restricted(SelfieHdrPolicy.Reason.TIMEOUT,job.receivedCount)
+        finish(job)
+    }
     @Synchronized fun failed(job:SelfieShot) {
-        if (shot===job && --job.count<=job.frames.size) finish(job)
+        if(shot!==job) return
+        job.count--
+        if(job.options.hdr) job.restricted(SelfieHdrPolicy.Reason.BURST,job.count)
+        if(job.count<=job.receivedCount) finish(job)
     }
     @Synchronized fun started(job:SelfieShot,ts:Long) {
         if (shot!==job) return
         job.starts.add(ts)
+        job.hdrWaiting.remove(ts)?.let {
+            job.starts.remove(ts);job.hdrFrames.add(it)
+            if(job.receivedCount>=job.count) finish(job)
+        }
         job.waiting.remove(ts)?.let { receive(job.reader,ts,it) }
     }
     @Synchronized fun receive(r:ImageReader,ts:Long,data:ByteArray):Boolean {
         val job=shot
         if (job==null || r!==job.reader) return activeReader
+        if(job.directHdr) return true
         if (!job.starts.remove(ts)) {
             if (job.waiting.size+job.frames.size<job.count) job.waiting[ts]=data
             return true
         }
         job.frames.add(SelfieFrame(ts,data))
-        if (job.frames.size>=job.count) finish(job)
+        if (job.receivedCount>=job.count) finish(job)
         return true
+    }
+    /** Runs on the camera callback thread, while the Image lease is still valid. */
+    @Synchronized fun receiveHdr(r:ImageReader,image:android.media.Image):Boolean {
+        val job=shot
+        if(job==null || r!==job.reader) return activeReader
+        if(!job.options.hdr || !job.directHdr) return false
+        if(job.receivedCount>=job.count) { finish(job);return true }
+        val queued=job.receivedCount+job.hdrWaiting.size
+        if(queued>=job.count) return true
+        val t=thermal()
+        if(t>=PowerManager.THERMAL_STATUS_SEVERE && job.count>1) {
+            job.restricted(SelfieHdrPolicy.Reason.THERMAL_RISE,job.receivedCount)
+            job.count=maxOf(1,job.receivedCount)
+            hdrPool.clear()
+            if(job.receivedCount>=job.count) { finish(job);return true }
+        } else if(queued>0 && queued%3==0) {
+            val mi=android.app.ActivityManager.MemoryInfo()
+            a.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(mi)
+            if(mi.lowMemory) {
+                job.restricted(SelfieHdrPolicy.Reason.SYSTEM_MEMORY,job.receivedCount)
+                job.count=maxOf(1,job.receivedCount)
+                hdrPool.clear()
+                if(job.receivedCount>=job.count) { finish(job);return true }
+            }
+        }
+        val size=job.options.w*job.options.h*3/2
+        val buffer=hdrPool.obtain(size)
+        if(buffer==null) {
+            job.restricted(SelfieHdrPolicy.Reason.ALLOCATION,job.receivedCount)
+            if(job.receivedCount>0) { job.count=job.receivedCount;finish(job);return true }
+            releaseHdr(job)
+            job.directHdr=false;job.count=1
+            return false // original single-frame path; the current Image is still valid
+        }
+        try {
+            val p=image.planes
+            require(image.width==job.options.w && image.height==job.options.h)
+            job.packer!!.pack(buffer.data,p[0].buffer,p[0].rowStride,p[0].pixelStride,
+                p[1].buffer,p[1].rowStride,p[1].pixelStride,p[2].buffer,p[2].rowStride,p[2].pixelStride)
+            check(NativeCore.selfiePrepareBuffer(buffer.data,job.options.w,job.options.h))
+        } catch(e:Throwable) {
+            hdrPool.release(buffer,false)
+            if(e !is Exception && e !is OutOfMemoryError && e !is LinkageError) throw e
+            job.restricted(SelfieHdrPolicy.Reason.ALLOCATION,job.receivedCount)
+            if(job.receivedCount>0) { job.count=job.receivedCount;finish(job);return true }
+            releaseHdr(job);job.directHdr=false;job.count=1
+            return false
+        }
+        val ts=image.timestamp
+        val f=HdrFrame(ts,buffer)
+        if(job.starts.remove(ts)) job.hdrFrames.add(f)
+        else job.hdrWaiting.put(ts,f)?.let { hdrPool.release(it.buffer,false) }
+        if(job.receivedCount>=job.count) finish(job)
+        return true
+    }
+    @Synchronized fun memoryFailure(reader:ImageReader):Boolean {
+        val job=shot ?: return false
+        if(job.reader!==reader || !job.options.hdr)return false
+        job.restricted(SelfieHdrPolicy.Reason.ALLOCATION,job.receivedCount)
+        finish(job);return true
     }
     @Volatile var activeReader=false
     @Synchronized private fun finish(job:SelfieShot) {
@@ -517,16 +673,20 @@ internal class SelfieController(private val a:MainActivity) {
         shot=null
         a.ui.post { restoreCapture() }
         job.waiting.clear()
-        if(job.frames.isEmpty()) {
+        job.hdrWaiting.values.forEach { hdrPool.release(it.buffer,false) }
+        job.hdrWaiting.clear()
+        if(job.receivedCount==0) {
+            releaseHdr(job)
             a.runOnUiThread {
                 a.photoBusy=false
                 if(job.sensor!=null && useRaw()) { rejected();a.reconfigureCapture(true) }
                 else a.toast("Sem quadros da frontal. Tente o modo Rápido.")
+                if(job.options.hdr) result.text=hdrStatus(job)
             }
             return
         }
         processing=true
-        a.procExec.execute {
+        try { a.procExec.execute {
             val opt=job.options
             var meta:LongArray?=null
             fun jpeg(frame:SelfieFrame, data:ByteArray, width:Int=opt.w, height:Int=opt.h,
@@ -537,25 +697,30 @@ internal class SelfieController(private val a:MainActivity) {
             val started=SystemClock.elapsedRealtime()
             try {
                 val out=if(job.sensor==null) {
-                    val ordered=job.frames.sortedBy { it.ts }
                     if(opt.hdr) {
-                        // Wait briefly for sensor timestamps; don't rely on requested EV alone.
+                        val direct=job.directHdr
+                        val ordered=job.frames.sortedBy { it.ts }
+                        val hdrOrdered=job.hdrFrames.sortedBy { it.ts }
+                        val timestamps=if(direct) hdrOrdered.map { it.ts } else ordered.map { it.ts }
                         for(i in 0 until 25) {
-                            if(ordered.all { job.results.containsKey(it.ts) }) break
+                            if(timestamps.all { job.results.containsKey(it) }) break
                             Thread.sleep(10)
                         }
-                        fun exposure(frame:SelfieFrame):Double? {
-                            val m=job.results[frame.ts] ?: return null
+                        job.nrReported=timestamps.mapNotNull { job.results[it]?.get(CaptureResult.NOISE_REDUCTION_MODE) }.distinct().sorted()
+                        fun exposure(ts:Long):Double? {
+                            val m=job.results[ts] ?: return null
                             val iso=m.get(CaptureResult.SENSOR_SENSITIVITY) ?: return null
                             val time=m.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: return null
                             return (iso.toDouble()*time).takeIf { it>0 }
                         }
-                        val anchor=exposure(ordered.first())
-                        val matched=if(anchor==null) ordered else ordered.filter {
-                            val e=exposure(it);e==null || SelfieHdrPolicy.similarExposure(anchor,e)
+                        val anchor=exposure(timestamps.first())
+                        fun matches(ts:Long):Boolean {
+                            val e=exposure(ts)
+                            return anchor==null || e==null || SelfieHdrPolicy.similarExposure(anchor,e)
                         }
-                        SelfieFusion.mergeHdr(matched,opt,ordered.size)
-                    } else SelfieFusion.merge(ordered,opt)
+                        if(direct) SelfieFusion.mergeHdrDirect(hdrOrdered.filter { matches(it.ts) },opt,hdrOrdered.size)
+                        else SelfieFusion.mergeHdr(ordered.filter { matches(it.ts) },opt,ordered.size)
+                    } else SelfieFusion.merge(job.frames.sortedBy { it.ts },opt)
                 } else {
                     for(i in 0 until 30) {
                         if(job.frames.all { job.results.containsKey(it.ts) }) break
@@ -563,7 +728,11 @@ internal class SelfieController(private val a:MainActivity) {
                     }
                     SelfieRaw.process(job)
                 }
-                job.frames.retainAll(listOf(out.ref))
+                job.frames.clear();job.frames.add(out.ref)
+                // Drop full-resolution native sources before allocating JPEG/EXIF/upscale work.
+                val mi=android.app.ActivityManager.MemoryInfo()
+                a.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(mi)
+                releaseHdr(job,keep=!mi.lowMemory)
                 val tag=when(opt.mode) { 2->"RAPIDO";3->"MAX";else->"AUTO" }+
                     (if(job.sensor!=null) "_RAW" else "_YUV")
                 if(job.compare) {
@@ -582,25 +751,33 @@ internal class SelfieController(private val a:MainActivity) {
 
                 if(ok) a.runOnUiThread {
                     val path=if(job.sensor!=null) "RAW" else "YUV"
-                    result.displayText="$info\n$path  ·  $width × $height  ·  ${out.used} úteis de ${out.total} recebidos (${job.planned} pedidos)"+
-                        if(out.hdrApplied) ("\nHDR adaptativo • ${out.coverage}% da imagem com fusão"+
-                            if(job.requested!=job.planned) "\nAlvo: ${job.requested} quadros • limite: ${job.planned}" else "")
+                    val summary="$info\n$path  ·  $width × $height  ·  ${out.used} úteis de ${out.total} recebidos (${job.planned} pedidos)"+
+                        if(out.hdrApplied) "\nHDR adaptativo • ${out.coverage}% da imagem com fusão"
                         else if(opt.hdr) "\nHDR indisponível • referência preservada"
                         else "\nPeso dos extras na área ${if(opt.face.detected) "facial" else "central"} · ${out.coverage}%"
+                    result.text=UiLanguage.text(summary)+(if(opt.hdr) "\n"+hdrStatus(job) else "")
                 }
             } catch(e:Throwable) {
                 if(e !is Exception && e !is OutOfMemoryError) throw e
 
                 val first=job.frames.firstOrNull()?.takeIf { it.data.size==opt.w*opt.h*3/2 }
+                    ?: runCatching { job.hdrFrames.firstOrNull()?.let { SelfieFrame(it.ts,it.buffer.copyToArray()) } }.getOrNull()
+                releaseHdr(job)
                 if(job.sensor!=null) a.runOnUiThread {
                     if(useRaw()) { rejected();a.reconfigureCapture(true) }
                 }
                 val ok=first!=null && runCatching { a.savePhoto(jpeg(first,first.data),job.aspect,null,true,false) }.getOrDefault(false)
-                a.runOnUiThread { a.toast(if(ok) "Salvei um quadro sem fusão" else "Falha ao processar a selfie") }
+                a.runOnUiThread {
+                    if(opt.hdr) result.text=hdrStatus(job)+"\n"+UiLanguage.text("HDR indisponível • referência preservada")
+                    a.toast(if(ok) "Salvei um quadro sem fusão" else "Falha ao processar a selfie")
+                }
             } finally {
-                job.frames.clear();job.results.clear()
+                releaseHdr(job);job.frames.clear();job.results.clear()
                 a.runOnUiThread { processing=false;a.photoBusy=false }
             }
+        } } catch(_:java.util.concurrent.RejectedExecutionException) {
+            releaseHdr(job);job.frames.clear();job.results.clear()
+            processing=false;a.ui.post { a.photoBusy=false }
         }
     }
 }

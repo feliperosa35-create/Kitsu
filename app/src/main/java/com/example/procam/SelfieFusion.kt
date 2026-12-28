@@ -141,6 +141,26 @@ internal object SelfieFusion {
         if(x+u !in 16..w-16 || y+v !in 16..h-16) return null
         return Shift(l,v*w+u,sx and 7,sy and 7,((sy+8) shr 4)*w+2*((sx+8) shr 4),u)
     }
+    fun mergeHdrDirect(frames:List<HdrFrame>,o:SelfieOptions,total:Int):SelfieResult {
+        val first=frames.first()
+        val out=ByteArray(first.buffer.data.capacity())
+        val stats=IntArray(3)
+        val f=o.face
+        val ok=NativeCore.available && try {
+            NativeCore.selfieHdrDirect(frames.map { it.buffer.data }.toTypedArray(),out,o.w,o.h,o.iso,
+                floatArrayOf(f.x,f.y,f.w,f.h),if(o.backlight) 1 else 0,
+                NativeCore.threads().coerceAtMost(if(DeviceProfile.modestGpu) 3 else 4),stats)
+        } catch(_:LinkageError) { false } catch(_:Exception) { false } catch(_:OutOfMemoryError) { false }
+        if(!ok || stats[0] !in frames.indices) {
+            val ref=SelfieFrame(first.ts,first.buffer.copyToArray())
+            return SelfieResult(ref,ref.data,1,total,false)
+        }
+        val selected=frames[stats[0]]
+        val ref=SelfieFrame(selected.ts,selected.buffer.copyToArray())
+        if(o.texture>0 || o.noise>0 || o.colorNoise>0 || o.tone)
+            SelfieFinish.apply(out,o.copy(liftLimit=min(o.liftLimit,8f)))
+        return SelfieResult(ref,out,stats[1],total,false,stats[2],hdrApplied=true)
+    }
     fun mergeHdr(frames:List<SelfieFrame>,o:SelfieOptions,total:Int):SelfieResult {
         val first=frames.first()
         val out=ByteArray(first.data.size)

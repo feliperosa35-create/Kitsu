@@ -2,3 +2,5 @@
 - Kitsu Selfie: adaptive HDR, YUV frame fusion, highlight protection, motion rejection and local tone mapping.
 - Memory and thermal limits; original size by default in HDR.
 - Automatic or 2–12 HDR frames, subpixel refinement, multiscale residual filtering and noise-aware shadow lift.
+- Native direct NV21 buffers and explicit memory/thermal limit diagnostics.
+- Support-aware spatial denoising, bounded bicubic luma interpolation, overlapping facial alignment and reduced pre-fusion ISP denoising for longer bursts.

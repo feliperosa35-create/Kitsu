@@ -1513,5 +1513,19 @@
   "9 quadros": "9 frames",
   "10 quadros": "10 frames",
   "11 quadros": "11 frames",
-  "12 quadros": "12 frames"
+  "12 quadros": "12 frames",
+  "Capacidade da câmera": "Camera capability",
+  "Flash ligado": "Flash enabled",
+  "Movimento detectado": "Motion detected",
+  "Exposição longa": "Long exposure",
+  "Calor moderado": "Moderate thermal load",
+  "Calor elevado": "High thermal load",
+  "Memória Java insuficiente": "Insufficient Java heap",
+  "Memória disponível insuficiente": "Insufficient system memory",
+  "Orçamento de memória nativa": "Native memory budget",
+  "Falha ao reservar buffer": "Buffer allocation failed",
+  "Rajada recusada ou incompleta": "Burst rejected or incomplete",
+  "Calor elevado durante a captura": "High thermal load during capture",
+  "Tempo de captura excedido": "Capture timed out",
+  "Memória insuficiente para a foto": "Insufficient memory for photo"
 }

@@ -8,13 +8,17 @@ Kitsu is an Android camera project focused on manual photography, cinematic vide
 
 **Installation:** [Latest published stable release](https://github.com/feliperosa35-create/Kitsu/releases/latest). Until the signed 1.8.3 APK is published and the upgrade is verified, 1.8.2 (106) remains the stable download.
 
-**This source revision:** 1.8.3 candidate (versionCode 107), Android 10+ (API 29), target API 36. Launcher label **Kitsu Camera**, internal wordmark K I T S U; production application ID unchanged. GPL-3.0-only, with prior MIT grants and third-party notices preserved. Distribution remains on GitHub. The source has been approved by the maintainer for publication; the production APK still requires the original signing key and an in-place upgrade test. The isolated preview is not a stable update.
+**This source revision:** 1.8.3 candidate (versionCode 107), Android 10+ (API 29), target API 36. Launcher label **Kitsu Camera**, internal wordmark K I T S U; production application ID unchanged. GPL-3.0-only, with prior MIT grants and third-party notices preserved. Distribution remains on GitHub. The maintainer approved this HDR memory and detail source revision for publication; the production APK still requires the original signing key and an in-place upgrade test. The isolated preview is not a stable update.
 
 The APK contains arm64-v8a, armeabi-v7a, x86_64 and x86 Rust libraries. The Android installer requires the same signing identity to update an existing package. Back up media before changing installations.
 
 ### Kitsu Selfie
 
 Enable Kitsu Selfie from the K I T S U panel, select the front camera in Photo mode and leave Adaptive HDR on (default). Choose HDR frames: Automatic or 2–12. That is a requested target; motion, camera capabilities, temperature and available memory can shorten it. It combines a same-exposure YUV burst in Rust, aligns at quarter-pixel precision, rejects local motion, filters residual luminance and chroma noise, and limits guided shadow lift according to measured residual noise. It protects highlights with temporary EV compensation when supported; manual controls remain respected. The automatic output size remains the sensor size. Optional screen fill, comparison reference, texture and upscaling controls are retained. Existing RAW mode is available with HDR off when supported. Actual camera throughput and photographic gains require physical validation.
+
+**HDR memory improvements:** one explicitly owned native NV21 buffer per accepted frame, small luminance proxies prepared during capture, no full-frame JNI copy. A bounded reusable pool keeps at most two small buffers. Moderate thermal load caps the burst at 8 frames (6 for exposures of at least 50 ms), severe load at 1. The status lists the limiting factor and available Java/system memory; the requested, delivered and useful counts are distinct. Camera, motion and memory safeguards remain. See [technical notes](Kitsu_Selfie_HDR_Memoria_Tecnico.md).
+
+**HDR detail improvements:** spatial luma/chroma denoising uses a compact map of effective temporal support, quarter-pixel luminance sampling uses anti-ringing bicubic reconstruction, and facial alignment uses overlapping 32×32 patches at 16-pixel spacing (64-pixel background grid retained). FAST ISP noise reduction is requested for one/two planned frames only; for longer bursts prefer OFF if selected or MINIMAL when advertised. Detail processing may take longer; the prior native-buffer and thermal safeguards remain. See [technical notes](Kitsu_Selfie_HDR_Detalhes_Tecnico.md).
 
 ### Interface and recording controls (1.8.1)
 

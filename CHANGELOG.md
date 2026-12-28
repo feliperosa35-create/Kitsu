@@ -1,6 +1,19 @@
 # Changelog / Histórico
 
 ## 1.8.3 — Candidate / Candidata (versionCode 107)
+
+### HDR detail / Detalhes HDR (tested in preview.4)
+- Spatial denoise adapts to effective local fusion weight in luminance and chroma. / Redução espacial de ruído conforme o apoio efetivo local na luminância e crominância.
+- Bounded quarter-pixel Catmull–Rom bicubic Y sampling, bilinear border fallback; no change to the VU interpolation. / Bicúbica de luminância com proteção antirringing e bordas bilineares.
+- Face ROI: 32×32 overlapping alignment patches spaced 16 px, confidence-consistent motion interpolation; coarse 64 px background retained. / Blocos faciais sobrepostos de 32×32, passo 16, fundo de 64.
+- HDR requests FAST only for one or two planned frames when supported; longer bursts prefer OFF when selected or MINIMAL otherwise. / FAST apenas para rajadas curtas; nas longas, OFF ou MINIMAL.
+- Same bounded direct-buffer capture and thermal limits. / Mantidos os buffers limitados e as proteções térmicas.
+
+### HDR memory / Memória HDR (tested in preview.3)
+- Native direct NV21 capture, precomputed alignment proxies, bounded buffer reuse; fusion math unchanged. / Captura NV21 nativa, proxies antecipados, pool limitado; matemática de fusão preservada.
+- Moderate heat allows 8 or 6 frames instead of 3; explicit cap diagnostics, with camera, motion and memory fallback. / Calor moderado permite 8 ou 6 quadros; diagnóstico do limite e proteções mantidas.
+
+### Base HDR
 - Launcher label / Nome no Android: Kitsu Camera. Internal wordmark / Marca interna: K I T S U.
 - Kitsu Selfie: adaptive same-exposure YUV burst, local motion rejection, temporal denoising and guided local tone mapping in Rust (ARM64 NEON patch search).
 - Kitsu Selfie: seletor Automático ou 2–12 quadros, refino subpixel, fusão robusta, denoise multiescala e ganho de sombras condicionado ao ruído residual. / Automatic or 2–12 frames, subpixel refinement, robust fusion, multiscale denoising and noise-aware shadow lift.

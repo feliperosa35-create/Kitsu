@@ -652,7 +652,14 @@ class MainActivity : AppCompatActivity() {
                 val h = img.height
                 val ts = img.timestamp
                 val ori = shotOri
-                val nv21 = try { yuvToNv21(img) } finally { img.close() }
+                val nv21 = try {
+                    if (r !== imageReader || selfie.receiveHdr(r,img)) return@OnImageAvailableListener
+                    yuvToNv21(img)
+                } catch(e:OutOfMemoryError) {
+                    if(selfie.memoryFailure(r)) return@OnImageAvailableListener
+                    runOnUiThread { photoBusy=false;toast("Memória insuficiente para a foto") }
+                    return@OnImageAvailableListener
+                } finally { img.close() }
                 if (r !== imageReader || selfie.receive(r, ts, nv21)) return@OnImageAvailableListener
                 ioExec.execute { offerFrame(nv21ToJpeg(nv21, w, h, ts, ori)) }
                 return@OnImageAvailableListener

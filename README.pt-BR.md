@@ -8,13 +8,17 @@ Kitsu é um projeto de câmera Android voltado à fotografia manual, vídeo cine
 
 **Instalação:** [Última release estável publicada](https://github.com/feliperosa35-create/Kitsu/releases/latest). Até a publicação do APK 1.8.3 assinado e a verificação da atualização, 1.8.2 (106) permanece como download estável.
 
-**Esta revisão do código:** candidata 1.8.3 (versionCode 107), Android 10+ (API 29), alvo API 36. Nome externo **Kitsu Camera**, marca interna K I T S U; identificador de produção inalterado. GPL-3.0-only, preservadas as licenças MIT anteriores e avisos de terceiros. Distribuição somente pelo GitHub. O código foi aprovado pelo mantenedor para publicação; o APK de produção ainda requer a chave original e um teste de atualização sobre a versão instalada. A prévia isolada não é uma atualização estável.
+**Esta revisão do código:** candidata 1.8.3 (versionCode 107), Android 10+ (API 29), alvo API 36. Nome externo **Kitsu Camera**, marca interna K I T S U; identificador de produção inalterado. GPL-3.0-only, preservadas as licenças MIT anteriores e avisos de terceiros. Distribuição somente pelo GitHub. O mantenedor aprovou a publicação desta revisão do código com as melhorias de memória e detalhes HDR; o APK de produção ainda requer a chave original e um teste de atualização sobre a versão instalada. A prévia isolada não é uma atualização estável.
 
 Inclui bibliotecas Rust para arm64-v8a, armeabi-v7a, x86_64 e x86. O Android exige a mesma identidade de assinatura para atualizar um pacote instalado. Preserve suas mídias antes de trocar instalações.
 
 ### Kitsu Selfie
 
 Ative Kitsu Selfie pelo painel K I T S U, selecione a frontal em Foto e deixe HDR adaptativo ligado (padrão). Escolha Quadros HDR: Automático ou 2–12. Esse número é o alvo; movimento, limites da câmera, temperatura e memória podem reduzir a rajada. Combina quadros YUV de exposição igual em Rust, alinha com precisão de quarto de pixel, rejeita movimento local, filtra ruído residual de luminância e crominância e limita o realce das sombras conforme o ruído medido. Protege altas luzes com compensação temporária de EV quando suportada, respeitando controles manuais. A resolução automática permanece a do sensor. Luz de tela, comparação com referência, textura e ampliação foram mantidas. RAW do modo anterior permanece disponível com HDR desligado quando suportado. Desempenho e qualidade fotográfica exigem validação física.
+
+**Melhorias de memória do HDR:** um buffer NV21 nativo com propriedade explícita por quadro aceito, miniaturas de luminância preparadas durante a captura, sem cópia integral de entrada pelo JNI. Um pool limitado reutiliza até dois buffers pequenos. Calor moderado limita a rajada a 8 quadros (6 para exposição de pelo menos 50 ms); calor elevado limita a 1. O painel separa alvo, limite, quadros recebidos e úteis e informa a causa do limite e a memória disponível. Permanecem as proteções de câmera, movimento e memória. Veja [notas técnicas](Kitsu_Selfie_HDR_Memoria_Tecnico.md).
+
+**Melhorias de detalhes HDR:** denoise espacial de luminância/crominância usa mapa compacto de apoio temporal efetivo; luminância subpixel usa bicúbica com proteção contra ringing; alinhamento da região facial usa blocos 32×32 sobrepostos a cada 16 pixels (fundo mantém grade de 64 pixels). A captura HDR pede FAST somente para 1–2 quadros planejados; em rajadas maiores, prefere OFF se selecionado ou MINIMAL quando disponível. O processamento pode demorar mais; conservam-se os buffers nativos e as proteções térmicas. Veja [notas técnicas](Kitsu_Selfie_HDR_Detalhes_Tecnico.md).
 
 ### Controles de gravação (1.8.1)
 

@@ -95,8 +95,8 @@ android {
         release {
             // Isolated, optimized preview. Never use production signing for this package.
             if (project.hasProperty("selfieHdrPreview")) {
-                applicationIdSuffix = ".selfiehdrrefined"
-                versionNameSuffix = "-preview.2"
+                applicationIdSuffix = ".selfiehdrdetail"
+                versionNameSuffix = "-preview.4"
             } else if (project.hasProperty("kitsuTest")) {
                 applicationIdSuffix = ".analoglab"
                 manifestPlaceholders["kitsuLabel"] = "Kitsu"
