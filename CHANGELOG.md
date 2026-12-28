@@ -1,6 +1,6 @@
 # Changelog / Histórico
 
-## 1.8.3 — Candidate / Candidata (versionCode 107)
+## 1.8.3 — Stable / Estável (versionCode 107, 2026-12-28)
 
 ### HDR detail / Detalhes HDR (tested in preview.4)
 - Spatial denoise adapts to effective local fusion weight in luminance and chroma. / Redução espacial de ruído conforme o apoio efetivo local na luminância e crominância.
@@ -18,7 +18,7 @@
 - Kitsu Selfie: adaptive same-exposure YUV burst, local motion rejection, temporal denoising and guided local tone mapping in Rust (ARM64 NEON patch search).
 - Kitsu Selfie: seletor Automático ou 2–12 quadros, refino subpixel, fusão robusta, denoise multiescala e ganho de sombras condicionado ao ruído residual. / Automatic or 2–12 frames, subpixel refinement, robust fusion, multiscale denoising and noise-aware shadow lift.
 - HDR adaptativo: compensação temporária para contraluz quando suportada, limites de temperatura e memória, resolução automática original.
-- GitHub only; source publication approved by maintainer. Production signing and in-place upgrade test pending / Somente GitHub; publicação do código aprovada pelo mantenedor. Assinatura de produção e teste de atualização sobre a estável pendentes.
+- GitHub only; stable release published, production signature and APK contents verified. / Somente GitHub; release estável publicada, assinatura de produção e conteúdo do APK verificados.
 
 ## 1.8.2 — GPLv3 and source reproducibility / GPLv3 e reprodutibilidade (versionCode 106)
 - Launcher label KITSU CAMERA; KITSU inside the application and package ID unchanged.

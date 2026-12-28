@@ -6,9 +6,9 @@ Kitsu é um projeto de câmera Android voltado à fotografia manual, vídeo cine
 
 ## Versão e instalação
 
-**Instalação:** [Última release estável publicada](https://github.com/feliperosa35-create/Kitsu/releases/latest). Até a publicação do APK 1.8.3 assinado e a verificação da atualização, 1.8.2 (106) permanece como download estável.
+**Instalação:** [Última release estável publicada](https://github.com/feliperosa35-create/Kitsu/releases/latest). A [release estável 1.8.3](https://github.com/feliperosa35-create/Kitsu/releases/tag/v1.8.3) (versionCode 107) foi publicada em 28 de dezembro de 2026. Usa o mesmo pacote e certificado de produção da 1.8.2 (106).
 
-**Esta revisão do código:** candidata 1.8.3 (versionCode 107), Android 10+ (API 29), alvo API 36. Nome externo **Kitsu Camera**, marca interna K I T S U; identificador de produção inalterado. GPL-3.0-only, preservadas as licenças MIT anteriores e avisos de terceiros. Distribuição somente pelo GitHub. O mantenedor aprovou a publicação desta revisão do código com as melhorias de memória e detalhes HDR; o APK de produção ainda requer a chave original e um teste de atualização sobre a versão instalada. A prévia isolada não é uma atualização estável.
+**Versão estável atual:** 1.8.3 (versionCode 107), Android 10+ (API 29), alvo API 36. Nome externo **Kitsu Camera**, marca interna K I T S U; identificador de produção inalterado. GPL-3.0-only, preservadas as licenças MIT anteriores e avisos de terceiros. Distribuição somente pelo GitHub. O mantenedor assinou e aprovou a publicação desta revisão com melhorias de memória e detalhes HDR. A assinatura, os metadados e as 560 entradas do APK foram conferidos contra a compilação sem assinatura; testes em mais aparelhos continuam necessários. A prévia isolada não é uma atualização estável.
 
 Inclui bibliotecas Rust para arm64-v8a, armeabi-v7a, x86_64 e x86. O Android exige a mesma identidade de assinatura para atualizar um pacote instalado. Preserve suas mídias antes de trocar instalações.
 
