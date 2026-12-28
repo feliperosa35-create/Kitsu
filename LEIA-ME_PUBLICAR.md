@@ -1,11 +1,9 @@
 # Kitsu Camera — guia de publicação e atualização
 
-A série estável usa `io.github.feliperosa35_create.kitsu`. A versão estável 1.8.3
-(versionCode 107) conserva o pacote e exige o certificado das versões 1.8.2 (106) e 1.8.1 (105);
+A série estável usa `io.github.feliperosa35_create.kitsu`. A versão estável 1.8.4
+(versionCode 108) conserva o pacote e exige o certificado das versões 1.8.3 (107), 1.8.2 (106) e 1.8.1 (105);
 o nome mostrado no launcher é Kitsu Camera e a marca interna é K I T S U.
-A versão 1.8.3 foi publicada como estável em 28/12/2026; assinatura, metadados e conteúdo do APK verificados. A tag v1.8.3 aponta para o código compilado (cd93a391dfa030696e96ee16e6e41a1fe7fb91bf).
-
-A candidata 1.8.4 (versionCode 108) usa o mesmo identificador e certificado exigido. A prévia Template foi aprovada; publique somente após assinatura de produção, verificação de conteúdo e teste de atualização.
+A versão 1.8.4 foi publicada como estável em 28/12/2026; assinatura, metadados, conteúdo do APK e hashes públicos dos ativos verificados. A tag v1.8.4 aponta para o código compilado (fcf7c608a4310337b374ddb89669f25482a1f83e). O mantenedor confirmou o teste de atualização sobre a 1.8.3 sem desinstalar.
 
 ## Instalação / Installation
 

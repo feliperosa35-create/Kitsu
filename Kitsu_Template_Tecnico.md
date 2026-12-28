@@ -1,6 +1,6 @@
 # Kitsu Camera — Template: Predefinições e Livre
 
-**Prévia 1.8.4-preview.2**, versionCode 108. ID de teste: `io.github.feliperosa35_create.kitsu.templatefree`; Android 10+ (API 29). Nome no Android: Kitsu Camera; marca interna K I T S U. Código próprio GPL-3.0-only; demais licenças e créditos preservados. Base: estável 1.8.3 e prévia Template anterior. Nenhuma publicação realizada.
+**Histórico da prévia 1.8.4-preview.2**, versionCode 108. ID de teste: `io.github.feliperosa35_create.kitsu.templatefree`; Android 10+ (API 29). Nome no Android: Kitsu Camera; marca interna K I T S U. Código próprio GPL-3.0-only; demais licenças e créditos preservados. Base: estável 1.8.3 e prévia Template anterior. A prévia não foi publicada; veja a validação da versão estável ao final.
 
 ## O que mudou
 
@@ -59,7 +59,7 @@ Cada grupo mantém um rascunho, não uma biblioteca ilimitada de projetos person
 
 A página normal ARGB ocupa ~5,56 MiB; a de alta resolução ~22,25 MiB, além da fonte e do cache. Recomenda-se 1080 no primeiro teste do POCO C65. A exportação pode exigir mais tempo com fundos que atravessam muitas páginas: a fonte é redesenhada no recorte de cada página, para manter a memória limitada.
 
-## Compatibilidade, distribuição e teste
+## Compatibilidade, distribuição e teste da prévia (histórico)
 
 O pacote de teste tem um identificador novo, separado tanto da estável quanto da prévia anterior. O nome exibido permanece Kitsu Camera. Não usa chave de produção e não altera nenhuma instalação existente; rascunhos não são migrados automaticamente entre IDs. Uma futura publicação estável deve ser recompilada sem `-PtemplatePreview` e assinada com a chave original do mantenedor. A preferência antiga de efeito ao vivo permanece neutra, pois foi substituída por Template.
 
@@ -81,6 +81,6 @@ Teste no aparelho:
 - Certificado SHA-256 (teste descartável): `7335922ce6aa040daeb4fb4066761df322493196a06d0f7b9d398e106aec9651`
 - Sem publicação no GitHub. É necessário validar captura e interação em aparelho físico e assinar o futuro build de produção com a chave anterior.
 
-## Preparação para publicação estável
+## Publicação estável (28/12/2026)
 
-O mantenedor aprovou esta prévia. A candidata de produção 1.8.4 (108) é compilada sem a propriedade templatePreview, com ID io.github.feliperosa35_create.kitsu, mantendo assinatura de produção da 1.8.3. A chave privada continua com o mantenedor. A publicação só deve ocorrer após assinatura, verificação de conteúdo e teste de instalação sobre a 1.8.3.
+A [versão estável 1.8.4 (108)](https://github.com/feliperosa35-create/Kitsu/releases/tag/v1.8.4) foi compilada sem templatePreview, com ID `io.github.feliperosa35_create.kitsu` e certificado de produção original. O mantenedor assinou localmente e confirmou a atualização da 1.8.3 sem desinstalar. Build release, lintVital e 26 testes JVM focados passaram; as 563 entradas originais do APK assinado correspondem byte a byte ao build sem assinatura. Os hashes públicos dos quatro ativos da release conferem com os arquivos enviados. Outros aparelhos ainda precisam de validação. Commit da versão: `fcf7c608a4310337b374ddb89669f25482a1f83e`. A chave privada permanece com o mantenedor.

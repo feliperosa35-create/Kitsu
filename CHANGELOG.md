@@ -1,8 +1,9 @@
 # Changelog / Histórico
 
-## 1.8.4 — Release candidate / Candidata estável (versionCode 108)
-- Approved Template preview.2, now built with the production application ID. / Prévia Template aprovada, compilada com identificador de produção.
-- Publication pending original maintainer signing, signed-content verification, and in-place upgrade test. / Publicação pendente de assinatura original do mantenedor, verificação de conteúdo e teste de atualização.
+## 1.8.4 — Stable / Estável (versionCode 108, 2026-12-28)
+- Approved Template preview.2 built with the production application ID. / Prévia Template aprovada, compilada com identificador de produção.
+- Production signing, 563 original APK entries, update metadata and published asset digests verified; maintainer confirmed successful upgrade from stable 1.8.3. / Assinatura, 563 entradas originais, metadados e hashes dos ativos verificados; mantenedor confirmou atualização da 1.8.3.
+- [Official stable release / Release estável oficial](https://github.com/feliperosa35-create/Kitsu/releases/tag/v1.8.4). Source commit / Commit: fcf7c608a4310337b374ddb89669f25482a1f83e.
 
 ## 1.8.4 — Template preview.2 / Prévia Template (versionCode 108, unpublished)
 - Fifteen photographic presets (grids, sequences, backgrounds, overlays) plus the eight creative layouts. / Quinze predefinições fotográficas (grades, sequências, fundos, sobreposições) e os oito modelos criativos.

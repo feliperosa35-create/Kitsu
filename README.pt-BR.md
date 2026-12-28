@@ -6,13 +6,13 @@ Kitsu é um projeto de câmera Android voltado à fotografia manual, vídeo cine
 
 ## Versão e instalação
 
-**Instalação:** [Última release estável publicada](https://github.com/feliperosa35-create/Kitsu/releases/latest). A [release estável 1.8.3](https://github.com/feliperosa35-create/Kitsu/releases/tag/v1.8.3) (versionCode 107) foi publicada em 28 de dezembro de 2026. Usa o mesmo pacote e certificado de produção da 1.8.2 (106).
+**Instalação:** [Última release estável publicada](https://github.com/feliperosa35-create/Kitsu/releases/latest). A [release estável 1.8.4](https://github.com/feliperosa35-create/Kitsu/releases/tag/v1.8.4) (versionCode 108) foi publicada em 28 de dezembro de 2026. Usa o mesmo pacote e certificado de produção da 1.8.3 (107).
 
-**Versão estável atual:** 1.8.3 (versionCode 107), Android 10+ (API 29), alvo API 36. Nome externo **Kitsu Camera**, marca interna K I T S U; identificador de produção inalterado. GPL-3.0-only, preservadas as licenças MIT anteriores e avisos de terceiros. Distribuição somente pelo GitHub. O mantenedor assinou e aprovou a publicação desta revisão com melhorias de memória e detalhes HDR. A assinatura, os metadados e as 560 entradas do APK foram conferidos contra a compilação sem assinatura; testes em mais aparelhos continuam necessários. A prévia Template aprovada está sendo preparada como 1.8.4 de produção (versionCode 108), aguardando assinatura original e teste de atualização por cima da versão estável.
+**Versão estável atual:** 1.8.4 (versionCode 108), Android 10+ (API 29), alvo API 36. Nome externo **Kitsu Camera**, marca interna K I T S U; identificador de produção inalterado. GPL-3.0-only, preservadas as licenças MIT anteriores e avisos de terceiros. Distribuição somente pelo GitHub. A release introduz Template Predefinições e Livre, preserva as melhorias HDR anteriores e foi assinada pelo mantenedor. Assinatura, metadados de atualização, 563 entradas originais do APK e os hashes dos ativos publicados pelo GitHub foram verificados. O mantenedor confirmou atualização bem-sucedida da 1.8.3 sem desinstalar. Testes em mais aparelhos continuam necessários.
 
 Inclui bibliotecas Rust para arm64-v8a, armeabi-v7a, x86_64 e x86. O Android exige a mesma identidade de assinatura para atualizar um pacote instalado. Preserve suas mídias antes de trocar instalações.
 
-### Template (1.8.4 candidata à publicação)
+### Template (1.8.4)
 
 Analógico → Template oferece **Predefinições** e **Livre**. Quinze modelos fotográficos usam grades limpas, sequências, molduras sobrepostas, fotos de fundo e páginas contínuas; os oito modelos criativos anteriores permanecem disponíveis. Livre começa com uma tela vazia de uma a quatro páginas 4:5. Toque em + Quadro e no local; arraste, redimensione pelo canto ou pinça, escolha proporção, moldura, rotação e ordem das camadas. Adicione um fundo fotográfico que cobre a composição inteira. Monte antes, depois abra Preencher fotos para capturar no quadro selecionado ou importar imagens. A câmera retorna ao editor após salvar o JPEG, quando o pipeline estiver ocioso. Os rascunhos Livre e Predefinição são independentes e locais. Aplique tabelas de cor de filmes compatíveis, globalmente ou por foto, visualize sem guias e exporte JPEG de 1080 × 1350 ou 2160 × 2700 por página, ou panorama contínuo. O editor não exige rede nem acesso geral às mídias; os originais permanecem intactos. O seletor antigo de efeitos estilizados foi substituído. [Notas técnicas](Kitsu_Template_Tecnico.md).
 
@@ -69,7 +69,7 @@ Em um aparelho da classe do POCO C65, comece com SDR, 1080p a 30 ou 24 fps, H.26
 
 ## Atualizações
 
-Abra Opções → Versão. A consulta manual acessa as releases públicas do GitHub; a busca automática é opcional (uma tentativa por 24 horas, com a câmera ociosa). A seleção exige código de versão superior, pacote e certificado compatíveis, canal correto e SHA-256 do APK informado pelo GitHub. O app abre a página oficial somente mediante toque; não instala APKs silenciosamente. O canal estável é separado do teste; veja [instruções de assinatura definitiva](LEIA-ME_PUBLICAR.md). A versão 1.8.3 utiliza versionCode 107 e exige a mesma chave das versões de produção 1.8.2 (106) e 1.8.1 (105).
+Abra Opções → Versão. A consulta manual acessa as releases públicas do GitHub; a busca automática é opcional (uma tentativa por 24 horas, com a câmera ociosa). A seleção exige código de versão superior, pacote e certificado compatíveis, canal correto e SHA-256 do APK informado pelo GitHub. O app abre a página oficial somente mediante toque; não instala APKs silenciosamente. O canal estável é separado do teste; veja [instruções de assinatura definitiva](LEIA-ME_PUBLICAR.md). A versão 1.8.4 utiliza versionCode 108 e exige a mesma chave das versões de produção 1.8.3 (107), 1.8.2 (106) e 1.8.1 (105).
 
 ## Privacidade
 

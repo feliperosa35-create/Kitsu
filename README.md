@@ -6,13 +6,13 @@ Kitsu is an Android camera project focused on manual photography, cinematic vide
 
 ## Version and installation
 
-**Installation:** [Latest published stable release](https://github.com/feliperosa35-create/Kitsu/releases/latest). The [1.8.3 stable release](https://github.com/feliperosa35-create/Kitsu/releases/tag/v1.8.3) (versionCode 107) was published on 28 December 2026. It uses the same package and production certificate as 1.8.2 (106).
+**Installation:** [Latest published stable release](https://github.com/feliperosa35-create/Kitsu/releases/latest). The [1.8.4 stable release](https://github.com/feliperosa35-create/Kitsu/releases/tag/v1.8.4) (versionCode 108) was published on 28 December 2026. It uses the same package and production certificate as 1.8.3 (107).
 
-**Current stable version:** 1.8.3 (versionCode 107), Android 10+ (API 29), target API 36. Launcher label **Kitsu Camera**, internal wordmark K I T S U; production application ID unchanged. GPL-3.0-only, with prior MIT grants and third-party notices preserved. Distribution remains on GitHub. The maintainer signed and approved publication of this HDR memory and detail revision. The signature, metadata and all 560 APK content entries were verified against the unsigned build; broader device testing remains necessary. The approved Template preview is being prepared as production 1.8.4 (versionCode 108), pending production signing and an in-place upgrade test.
+**Current stable version:** 1.8.4 (versionCode 108), Android 10+ (API 29), target API 36. Launcher label **Kitsu Camera**, internal wordmark K I T S U; production application ID unchanged. GPL-3.0-only, with prior MIT grants and third-party notices preserved. Distribution remains on GitHub. This release introduces Template Presets and Free, preserves the earlier HDR improvements, and is signed by the maintainer. The signature, update metadata, all 563 original APK content entries, and GitHub asset digests were verified. The maintainer confirmed a successful in-place upgrade from 1.8.3. Broader device testing remains necessary.
 
 The APK contains arm64-v8a, armeabi-v7a, x86_64 and x86 Rust libraries. The Android installer requires the same signing identity to update an existing package. Back up media before changing installations.
 
-### Template (1.8.4 release candidate)
+### Template (1.8.4)
 
 Analog → Template offers **Presets** and **Free**. Fifteen photographic layouts use clean grids, sequences, border overlays, backgrounds and seamless multi-page compositions; the eight original creative layouts remain available. Free starts with an empty canvas of one to four 4:5 pages. Tap + Frame and a canvas position; drag, resize with the corner or pinch, choose aspect ratio, border, rotation and layer order. Add a full-canvas background photo as a layer. Arrange first, then select Fill photos to capture into the selected frame or import images. The camera returns to the editor after a successful JPEG save when the capture pipeline is idle. The independent preset and free drafts are stored locally. Apply supported film color tables to all photos or individually, preview without edit guides and export JPEGs at 1080 × 1350 or 2160 × 2700 per carousel page, or one continuous panorama. No network or media-wide permission is needed by the editor. Originals are unchanged. The legacy live effect selector is retired. [Technical notes](Kitsu_Template_Tecnico.md).
 
@@ -69,7 +69,7 @@ On a POCO C65-class device, begin with SDR, 1080p/30 or 24 fps, H.264, then enab
 
 ## Updates
 
-Open camera Options → Update. A manual check queries public GitHub Releases; automatic checking is optional (at most once per 24 hours, only while the camera is idle). Version codes, package IDs, signing-certificate fingerprints, release channel and GitHub-reported APK SHA-256 must match. The app opens the official release page only when requested and does not silently install APKs. Testing and stable releases are separated; see [production signing instructions](LEIA-ME_PUBLICAR.md). Production version 1.8.3 has versionCode 107 and requires the same signing key as 1.8.2 (106) and 1.8.1 (105).
+Open camera Options → Update. A manual check queries public GitHub Releases; automatic checking is optional (at most once per 24 hours, only while the camera is idle). Version codes, package IDs, signing-certificate fingerprints, release channel and GitHub-reported APK SHA-256 must match. The app opens the official release page only when requested and does not silently install APKs. Testing and stable releases are separated; see [production signing instructions](LEIA-ME_PUBLICAR.md). Production version 1.8.4 has versionCode 108 and requires the same signing key as 1.8.3 (107), 1.8.2 (106) and 1.8.1 (105).
 
 ## Privacy
 
