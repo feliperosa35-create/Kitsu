@@ -55,7 +55,11 @@ internal class LutEditor(private val act:Activity,private val film:FilmView,priv
     val lut get()=preview.lut
     fun pendingRecipe()=preview.pending()
     fun ensureReady() {
-        if(!attached) { attached=true; preview.request(state,true) }
+        if(!attached || preview.finalSize!=film.lutEdge) {
+            attached=true
+            preview.finalSize=film.lutEdge
+            preview.request(state,true)
+        }
     }
     fun stock():FilmStock {
         fun v(key:String)=LutColor.response(state.unit(key))
@@ -325,7 +329,7 @@ internal class LutEditor(private val act:Activity,private val film:FilmView,priv
         ui.rowOf(parent,listOf(
             ui.action("Automática",!preview.economy){ setEconomy(false) },
             ui.action("Leve",preview.economy){ setEconomy(true) },
-            ui.label("Arraste ${preview.size}³  ·  Final 33³",12f,MUTED)))
+            ui.label("Arraste ${preview.size}³  ·  Final ${film.lutEdge}³",12f,MUTED)))
         note(parent,"Amostra SDR do visor. O modo leve limita o visor durante a edição. A gravação mantém a taxa escolhida.")
         val token=visit
         val refresh=object:Runnable {

@@ -23,6 +23,11 @@ object NativeCore {
         }
     }
 
+    @JvmStatic external fun filmPlan(flags: Int, width: Int, height: Int, glow: Float, halo: Float,
+        clarity: Float, fine: Float, intensity: Float, grain: Float): Long
+    @JvmStatic external fun filmCopySlices(edge: Int): Boolean
+    @JvmStatic external fun filmUniforms(buffer: java.nio.ByteBuffer, count: Int): Boolean
+
     @JvmStatic external fun selfieHdr(frames:Array<ByteArray>,out:ByteArray,w:Int,h:Int,iso:Int,
         face:FloatArray,flags:Int,threads:Int,stats:IntArray):Boolean
 
@@ -65,15 +70,15 @@ object NativeCore {
     @JvmStatic external fun motionEstimate(reference: ByteArray, target: ByteArray,
         width: Int, height: Int, pose: FloatArray): Boolean
 
-    // Aplica uma LUT 33³ (faixa RGBA) a pixels ARGB, bit a bit igual a LutSampler.mapKotlin. Biblioteca com lut_map.
+    // Aplica uma LUT até 49³ (faixa RGBA) a pixels ARGB, bit a bit igual a LutSampler.mapKotlin. Biblioteca com lut_map.
     @JvmStatic external fun lutMap(rgba: ByteArray, size: Int, pixels: IntArray, out: IntArray, threads: Int): Boolean
 
     /** true = [out] preenchido pelo Rust; false = use o laço em Kotlin (sem .so, .so antiga ou falha). */
     fun lutMapped(rgba: ByteArray, size: Int, pixels: IntArray, out: IntArray): Boolean =
         tryMotion { lutMap(rgba, size, pixels, out, threads()) }
 
-    @JvmStatic external fun finishLut(lab: FloatArray, adaptation: FloatArray,
-        ramps: FloatArray, rgba: ByteArray): Boolean
+    @JvmStatic external fun finishLutFp(lab: FloatArray, adaptation: FloatArray,
+        ramps: FloatArray, rgba: ByteArray, half: ShortArray?): Boolean
 
     @JvmStatic external fun klogRaw(input: java.nio.ByteBuffer, output: java.nio.ByteBuffer,
         table: java.nio.ByteBuffer, geometry: IntArray, color: FloatArray): Boolean

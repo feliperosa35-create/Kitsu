@@ -42,6 +42,7 @@ class FilmPanel(
     private val seekLabel: TextView? = act.findViewById(R.id.analogIntensityLabel)
     private val adaptBtn: TextView? = act.findViewById(R.id.analogAdapt)
     init {
+        ApplyStore.migrateFilmNames(act, FilmCinemaLooks.previousNames)
         // catálogo novo: 5 looks no começo, os 31 antigos logo depois; os removidos viram "sem filme"
         if (!prefs.getBoolean("catalog36", false)) {
             val e = prefs.edit().putBoolean("catalog36", true)
@@ -142,7 +143,9 @@ class FilmPanel(
         6 -> "Cor" to "Abre os ajustes de cor, balanço de branco e perfis."
         7 -> "Meu LUT" to "Desliga o Analógico. Escolha uma LUT, edite a cor ou abra o K-Log. Segure uma LUT para removê-la."
         8 -> "Aplicação" to "Controle a força da LUT nas sombras e altas luzes e a proteção de pele."
-        9 -> "Qualidade LUT" to "Escolha Leve para priorizar a fluidez ou Qualidade para mais precisão de cor, grão e detalhe. Altere antes de gravar."
+        9 -> "Qualidade LUT" to if (film.videoLutModes.contains(VideoLutMode.BETA_SPECIALIZED))
+            "Use Beta Especializado para maior precisão de cor ou Leve para priorizar a fluidez. Altere antes de gravar."
+            else "Escolha Leve para priorizar a fluidez ou Qualidade para mais precisão de cor, grão e detalhe. Altere antes de gravar."
         else -> "FPS do vídeo (analógico)" to "Grava com menos quadros por segundo (por exemplo 18, como no 8 mm vintage). Só vale com o filme ligado e abaixo do fps do app."
     }
 
@@ -155,16 +158,37 @@ class FilmPanel(
     /** LUT importada em uso (null = um dos filmes do catálogo). Quando existe, a cor vem toda dela. */
     var lutName: String? = prefs.getString("lut", null)
         private set
+    private var selectedCube: Lut? = null
+    private val selectedLut get() = selectedCube?.takeIf { it.name == lutName }
+    private val documents = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var selectionRevision = 0
+    private var released = false
     var onImportLut: (() -> Unit)? = null
 
     private val editor = LutEditor(act,film) { push() }
     internal fun lutDocument(code:Int,uri:Uri?) = editor.document(code,uri)
-    internal fun releaseEditor() { adaptRevision++; adaptHandler.removeCallbacks(adaptTick); adaptWorker.shutdownNow(); strip.dispose(); retinalDialog?.dismiss();editor.release() }
+    internal fun releaseEditor() { released=true; documents.shutdown(); retinalWorker.shutdown(); film.removeCallbacks(updateRetinal); adaptRevision++; adaptHandler.removeCallbacks(adaptTick); adaptWorker.shutdownNow(); strip.dispose(); retinalDialog?.dismiss();editor.release() }
     private var retinal=prefs.getBoolean("retinalFilm",false) && !editor.active
     private var rec709=prefs.getBoolean("retinal709",false)
     private var retinalDialog:android.app.Dialog?=null
     private var lastKey:Pair<RetinalTuning,Boolean>?=null
     private var cached:Lut?=null
+    private val retinalWorker = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var retinalBusy = false
+    private fun prepareRetinal(key: Pair<RetinalTuning,Boolean>, edge: Int) {
+        if (retinalBusy || released) return
+        retinalBusy = true
+        retinalWorker.execute {
+            val result = RetinalFilm.bake(key.first,key.second,edge)
+            act.runOnUiThread {
+                retinalBusy = false
+                if (!released && retinal) {
+                    if (key == lastKey && edge == film.lutEdge) cached = result
+                    push() // On a stale result, schedule only the latest request.
+                }
+            }
+        }
+    }
     private val updateRetinal=Runnable { if(retinal) push() }
     private val retinalControls by lazy {
         RetinalPanel(act as MainActivity) {
@@ -221,7 +245,7 @@ class FilmPanel(
             editor.ensureReady()
             return FilmCatalog.build(
                 FilmCatalog.bodies.getOrNull(bodyIdx) ?: FilmCatalog.noBody, lens, editor.stock(),
-                FilmCatalog.frames[frameIdx], FilmCatalog.fxs[fxIdx], intensity, frameSeed, editor.lut
+                FilmCatalog.frames[frameIdx], FilmCatalog.fxs[fxIdx], intensity, frameSeed, editor.lut, film.lutEdge
             ).also { it.pendingRecipe = editor.pendingRecipe() }
         }
         if(retinal) {
@@ -231,41 +255,56 @@ class FilmPanel(
                 cached=RetinalFilm.bake(key.first,key.second)
                 lastKey=key
             }
+            val pending = cached?.size != film.lutEdge
+            if (pending) prepareRetinal(key,film.lutEdge)
             return FilmCatalog.build(FilmCatalog.bodies.getOrNull(bodyIdx) ?: FilmCatalog.noBody,
                 lens,FilmCatalog.noFilm,FilmCatalog.frames[frameIdx],FilmCatalog.fxs[fxIdx],
-                intensity,frameSeed,cached).also { it.retinalPreview=tuning.compare }
+                intensity,frameSeed,cached, film.lutEdge).also { it.retinalPreview=tuning.compare; if(pending) it.pendingRetinal=key }
         }
-        val lut = LutStore.find(lutName)
+        val lut = selectedLut
         loadApply(lut)
         val p = FilmCatalog.build(
             FilmCatalog.bodies.getOrNull(bodyIdx) ?: FilmCatalog.noBody, lens,
             if (lut != null) FilmCatalog.lutBase else (FilmCatalog.films.getOrNull(filmIdx) ?: FilmCatalog.noFilm),
-            FilmCatalog.frames[frameIdx], FilmCatalog.fxs[fxIdx], intensity, frameSeed, lut
+            FilmCatalog.frames[frameIdx], FilmCatalog.fxs[fxIdx], intensity, frameSeed, lut, film.lutEdge
         )
         p.apply = effectiveApply()
         // LUT importada de cinema já traz o ombro dela: o joelho genérico entra mais tarde (item 5 de MELHORIAS_LUT_CINEMA)
         if (lut != null) { p.knee = IMPORTED_KNEE; p.importedCube = true }
         // a LUT do filme é gerada fora da thread principal; quando fica pronta, o visor é atualizado
         val g = p.grade
-        if (p.lut == null && g != null) FilmGrades.request(g) { act.runOnUiThread { push() } }
+        if (p.lut == null && g != null) FilmGrades.request(g,p.lutEdge) {
+            act.runOnUiThread {
+                if (!released && !act.isDestroyed && !act.isFinishing && film.lutEdge == p.lutEdge &&
+                    FilmCatalog.films.getOrNull(filmIdx)?.grade === g && !editor.active && !retinal && lutName == null) push()
+            }
+        }
         return p
     }
 
     /** Lê o .cube escolhido, guarda e já seleciona. */
     fun importLut(uri: Uri) {
-        Thread {
+        if(released) return
+        documents.execute {
             try {
                 var name = "LUT"
                 act.contentResolver.query(uri, null, null, null, null)?.use { c ->
                     val i = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                    if (i >= 0 && c.moveToFirst()) name = c.getString(i) ?: name
+                    val size = c.getColumnIndex(OpenableColumns.SIZE)
+                    if (c.moveToFirst()) {
+                        if (size >= 0 && !c.isNull(size)) CubeParser.checkBytes(c.getLong(size))
+                        if (i >= 0) name = c.getString(i) ?: name
+                    }
                 }
                 val lut = act.contentResolver.openInputStream(uri)?.use { LutStore.import(act, name, it) }
                     ?: throw IllegalArgumentException("não consegui abrir o arquivo")
                 act.runOnUiThread {
+                    if(released) return@runOnUiThread
+                    selectionRevision++
                     editor.active = false
                     editor.close()
                     setRetinal(false)
+                    selectedCube = lut
                     lutName = lut.name
                     prefs.edit().putString("lut", lut.name).apply()
                     useLut()
@@ -273,9 +312,9 @@ class FilmPanel(
                     localizedToast(act, "LUT \"${lut.name}\" aplicada", Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
-                act.runOnUiThread { localizedToast(act, "Não consegui ler a LUT: ${e.message}", Toast.LENGTH_LONG).show() }
+                act.runOnUiThread { if (!released) localizedToast(act, "Não consegui ler a LUT: ${e.message}", Toast.LENGTH_LONG).show() }
             }
-        }.start()
+        }
     }
 
     private fun askRemoveLut(name: String) {
@@ -283,8 +322,9 @@ class FilmPanel(
             .setUiTitle("Remover LUT?")
             .setUiMessage(name)
             .setUiPositiveButton("Remover") { _, _ ->
+                selectionRevision++
                 LutStore.remove(act, name)
-                if (lutName == name) { lutName = null; prefs.edit().remove("lut").apply() }
+                if (lutName == name) { selectedCube = null; lutName = null; prefs.edit().remove("lut").apply() }
                 push(); refreshItems()
             }
             .setUiNegativeButton("Cancelar", null)
@@ -294,7 +334,7 @@ class FilmPanel(
     /** Avisa a tela principal quando algo muda (ela ajusta a taxa de quadros). */
     var onPushed: (() -> Unit)? = null
 
-    fun push() { film.params = params(); onPushed?.invoke() }
+    fun push() { if(released) return; film.params = params(); onPushed?.invoke() }
 
     // ---- ApplyRecipe: como a LUT é aplicada (por LUT/grade, guardado por nome) ----
     private var applyKey: String? = null
@@ -328,6 +368,7 @@ class FilmPanel(
     private val adaptWorker = java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r,"kitsu-adapt") }
     private var adaptRevision = 0L
     private var adaptBusy = false
+    private var samplePixels: IntArray? = null // confined to kitsu-adapt
     private fun adaptiveStep() {
         val activity = act as? MainActivity
         val lut = film.params?.lut ?: return
@@ -343,7 +384,9 @@ class FilmPanel(
             adaptBusy = true
             adaptWorker.execute {
                 val st = try {
-                    val px = IntArray(bmp.width * bmp.height)
+                    val count = bmp.width * bmp.height
+                    val px = samplePixels?.takeIf { it.size == count }
+                        ?: IntArray(count).also { samplePixels = it }
                     bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
                     SceneStats.measure(px)
                 } catch (_: Exception) { null } finally { bmp.recycle() }
@@ -392,9 +435,9 @@ class FilmPanel(
         applyDialog.show(key, applyCur)
     }
 
-    /** Assa a LUT base + ajustes em uma tabela 33³ nova e a adiciona às LUTs importadas (portável; o original segue editável). */
+    /** Assa a LUT base + ajustes em uma tabela nova e a adiciona às LUTs importadas (portável; o original segue editável). */
     private fun saveApplyPreset(r: ApplyRecipe) {
-        val base = LutStore.find(lutName) ?: FilmCatalog.films.getOrNull(filmIdx)?.grade?.let { FilmGrades.ready(it) }
+        val base = selectedLut ?: FilmCatalog.films.getOrNull(filmIdx)?.grade?.let { FilmGrades.ready(it,film.lutEdge) }
         if (base == null) { localizedToast(act, "Aguarde a LUT ficar pronta.", Toast.LENGTH_SHORT).show(); return }
         val input = android.widget.EditText(act).apply {
             setText("${currentApplyKey() ?: "LUT"} ajustada"); isSingleLine = true
@@ -404,11 +447,14 @@ class FilmPanel(
             .setUiNegativeButton("Cancelar", null).setUiPositiveButton("Salvar") { _, _ ->
                 val name = input.text.toString().trim()
                 if (name.isEmpty()) return@setUiPositiveButton
-                Thread {
-                    val text = r.bake(base, name)
+                if (released) return@setUiPositiveButton
+                documents.execute {
                     try {
-                        val saved = LutStore.import(act, "$name.cube", java.io.ByteArrayInputStream(text.toByteArray()))
+                        val saved = LutStore.save(act,name,base,r)
                         act.runOnUiThread {
+                            if(released) return@runOnUiThread
+                            selectionRevision++
+                            selectedCube = saved
                             ApplyStore.save(act, saved.name, ApplyRecipe.NEUTRAL)
                             lutName = saved.name; prefs.edit().putString("lut", saved.name).apply()
                             applyKey = null; applyDialog.dismiss()
@@ -416,9 +462,9 @@ class FilmPanel(
                             localizedToast(act, "Predefinição salva · ${saved.name}", Toast.LENGTH_LONG).show()
                         }
                     } catch (e: Exception) {
-                        act.runOnUiThread { localizedToast(act, "Não consegui salvar: ${e.message}", Toast.LENGTH_LONG).show() }
+                        act.runOnUiThread { if (!released) localizedToast(act, "Não consegui salvar: ${e.message}", Toast.LENGTH_LONG).show() }
                     }
-                }.start()
+                }
             }.show()
     }
 
@@ -495,13 +541,18 @@ class FilmPanel(
         refreshCats()
         refreshItems()
         // LUTs já importadas ficam em arquivo: lê em segundo plano e atualiza a lista
-        Thread {
-            LutStore.load(act)
+        val initial = lutName
+        documents.execute {
+            val restored = LutStore.load(act,initial)
             act.runOnUiThread {
-                if (lutName != null && LutStore.find(lutName) == null) lutName = null
+                if(released) return@runOnUiThread
+                if (lutName == initial) {
+                    selectedCube = restored
+                    if (restored == null) lutName = null
+                }
                 push(); refreshItems()
             }
-        }.start()
+        }
     }
 
     fun show(visible: Boolean, fpsTab: Boolean) {
@@ -524,7 +575,7 @@ class FilmPanel(
         6 -> false
         7 -> (act as? MainActivity)?.lutBrowsing != true && (lutName != null || editor.active)
         8 -> !applyCur.isNeutral
-        9 -> film.videoLutMode == VideoLutMode.QUALITY
+        9 -> film.videoLutMode.highQuality
         3 -> frameIdx > 0
         4 -> false
         else -> FilmCatalog.fpsOptions[fpsIdx].value != 0
@@ -573,7 +624,7 @@ class FilmPanel(
         2 -> if (retinal || editor.active || lutName != null) -1 else filmIdx + 1
         3 -> frameIdx
         4 -> -1
-        9 -> film.videoLutMode.ordinal
+        9 -> film.videoLutModes.indexOf(film.videoLutMode)
         7 -> if ((act as? MainActivity)?.lutBrowsing == true || retinal || editor.active || lutName == null) -1
             else FilmCatalog.films.size + 1 + LutStore.all().indexOfFirst { it.name == lutName }
         else -> fpsIdx
@@ -690,7 +741,7 @@ class FilmPanel(
             1 -> FilmCatalog.lenses.indices
             2 -> 1..nf
             3 -> FilmCatalog.frames.indices
-            9 -> VideoLutMode.entries.indices
+            9 -> film.videoLutModes.indices
             7 -> (nf + 1)..(nf + luts.size)
             else -> FilmCatalog.fpsOptions.indices
         }
@@ -714,16 +765,18 @@ class FilmPanel(
                     }.apply { setHelpTip(lut.name, categoryHelp(7).second) }
                 }
                 9 -> {
-                    val option = VideoLutMode.entries[i]
+                    val option = film.videoLutModes[i]
                     val a = act as? MainActivity
                     val enabled = a == null || (!a.recording && !a.settingsLocked)
-                    chip(option.label, if (option == VideoLutMode.LIGHT) "Fluidez" else "Precisão", chosen, null) { pick(i) }
+                    chip(option.label, if(option.specialized) "Motor 3.0" else if (!option.highQuality) "Fluidez" else "Precisão", chosen, null) { pick(i) }
                         .apply {
                             isEnabled = enabled
                             alpha = if (enabled) 1f else 0.5f
-                            setHelpTip("LUT ao vivo: ${option.label}", if (option == VideoLutMode.LIGHT)
-                                "Prioriza a fluidez: cor pré-calculada, sem grão nem detalhe extra."
-                                else "Mais precisão de cor, grão e detalhe. Exige mais da GPU.")
+                            setHelpTip("LUT ao vivo: ${option.label}", if(option.specialized)
+                                "Shader especializado para os recursos efetivamente disponíveis e a categoria de moldura. Compatibilidade automática."
+                                else if (!option.highQuality)
+                                "Prioriza a fluidez: cor pré-calculada, grão leve e dithering; sem óptica de vizinhança."
+                                else "Mais precisão de cor, grão, halo, bloom e detalhe. Exige mais da GPU.")
                         }
                 }
                 else -> {
@@ -785,10 +838,35 @@ class FilmPanel(
 
     // Toque num item para ligar; toque de novo no mesmo item para desligar.
     private fun pick(i: Int) {
+        if (released) return
+        val ticket = ++selectionRevision
+        val offset = i - 1 - FilmCatalog.films.size
+        if ((cat == 2 || cat == 7) && offset >= 0) {
+            val thumb = LutStore.all().getOrNull(offset) ?: return
+            if (selectedCube?.name != thumb.name) {
+                // Keep the last valid look until the new full table is available.
+                val category = cat
+                documents.execute {
+                    val result = runCatching { LutStore.open(act,thumb.name) }
+                    act.runOnUiThread {
+                        if (released || ticket != selectionRevision || cat != category ||
+                            LutStore.all().getOrNull(offset) !== thumb || (act as? MainActivity)?.recording == true)
+                            return@runOnUiThread
+                        selectedCube = result.getOrElse {
+                            localizedToast(act, "Não consegui ler a LUT: ${it.message}",Toast.LENGTH_LONG).show()
+                            return@runOnUiThread
+                        }
+                        pick(i)
+                    }
+                }
+                return
+            }
+        }
         if (cat == 9) {
             val a = act as? MainActivity
             if (a != null && (a.recording || a.settingsLocked)) return
-            film.selectVideoLut(VideoLutMode.entries[i])
+            film.selectVideoLut(film.videoLutModes[i])
+            push()
             refreshCats()
             refreshSelection(true)
             film.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)

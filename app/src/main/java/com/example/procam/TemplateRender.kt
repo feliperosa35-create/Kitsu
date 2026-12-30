@@ -130,7 +130,7 @@ internal object TemplateImages {
         }
         try {
             val g=FilmCatalog.films.getOrNull(grade)?.grade ?: return b
-            val lut=FilmGrades.lut(g);val w=b.width
+            val lut=FilmGrades.lut(g, if(c.packageName.endsWith(".beta")) 49 else 33);val w=b.width
             var y=0
             while(y<b.height){
                 val rows=minOf(64,b.height-y);val src=IntArray(w*rows)

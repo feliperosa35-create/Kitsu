@@ -109,7 +109,7 @@ internal class LutCompiler(private val useNative:Boolean=true) {
         private set
     private fun basis(n:Int):FloatArray {
         val size=n*n*n*3
-        val store=if(n==33) final else preview
+        val store=if(n>=33) final else preview
         if(store!=null && store.size==size) return store
         val a=FloatArray(size)
         val c=FloatArray(n) { LutColor.linear(it/(n-1f)) }
@@ -118,11 +118,11 @@ internal class LutCompiler(private val useNative:Boolean=true) {
             LutColor.lab(r,g,b,a,i)
             i+=3
         }
-        if(n==33) final=a else preview=a
+        if(n>=33) final=a else preview=a
         return a
     }
     fun build(recipe:LutRecipe,n:Int):Lut {
-        require(n in 5..33)
+        require(n in 5..49)
         val r=recipe.colorOnly()
         val base=basis(n)
         val len=base.size
@@ -234,16 +234,17 @@ internal class LutCompiler(private val useNative:Boolean=true) {
         val output=ByteArray(n*n*n*4)
         val ramps=outputRamps(r,curves)
         // Para grades pequenas, evita a cópia das rampas de 48 KiB pela JNI a cada movimento.
-        nativeUsed=n>=17 && useNative && try { NativeCore.available && NativeCore.finishLut(lab,matrix,ramps,output) }
+        val half = if(n>=33) ShortArray(output.size) else null
+        nativeUsed=n>=17 && useNative && try { NativeCore.available && NativeCore.finishLutFp(lab,matrix,ramps,output,half) }
             catch (_: UnsatisfiedLinkError) { false }
-        if(!nativeUsed) finish(lab,matrix,ramps,output)
-        return Lut("Meu LUT",n,output)
+        if(!nativeUsed) finish(lab,matrix,ramps,output,half)
+        return Lut("Meu LUT",n,output,half)
     }
 
     private fun interpolate(table:FloatArray,i:Int,f:Float) =
         table[i]+f*(table[i+1]-table[i])
 
-    private fun finish(lab:FloatArray,m:FloatArray,ramp:FloatArray,out:ByteArray) {
+    private fun finish(lab:FloatArray,m:FloatArray,ramp:FloatArray,out:ByteArray,half:ShortArray?) {
         val rgb=FloatArray(3)
         for(p in 0 until out.size/4) {
             val i=p*3
@@ -263,9 +264,12 @@ internal class LutCompiler(private val useNative:Boolean=true) {
                 val x=(m[j]*rgb[0]+m[j+1]*rgb[1]+m[j+2]*rgb[2]).coerceIn(0f,1f)*4096f
                 val ix=min(x.toInt(),4095)
                 val q=4097*k+ix
-                out[p*4+k]=(ramp[q]+(x-ix)*(ramp[q+1]-ramp[q])+.5f).toInt().toByte()
+                val value=ramp[q]+(x-ix)*(ramp[q+1]-ramp[q])
+                out[p*4+k]=(value+.5f).toInt().toByte()
+                half?.set(p*4+k, toHalfBits(value/255f))
             }
             out[p*4+3]=(-1).toByte()
+            half?.set(p*4+3, toHalfBits(1f))
         }
     }
     private fun inside(c:FloatArray) = c[0] in -.00001f..1.00001f && c[1] in -.00001f..1.00001f && c[2] in -.00001f..1.00001f

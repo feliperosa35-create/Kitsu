@@ -6,6 +6,7 @@
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 mod jni_bridge;
+mod film_bridge;
 mod steady;
 mod motion;
 mod motion_jni;

@@ -1,6 +1,6 @@
 //! Conversão final do Meu LUT. O visor e o JPEG leem o mesmo RGBA.
 use jni::{
-    objects::{JByteArray, JClass, JFloatArray},
+    objects::{JByteArray, JClass, JFloatArray, JShortArray},
     sys::{jboolean, JNI_FALSE, JNI_TRUE},
     JNIEnv,
 };
@@ -66,10 +66,20 @@ fn four(s: &[f32], out: &mut [f32; 12]) {
         );
     }
 }
-fn finish(s: &[f32], m: &[f32; 9], ramp: &[f32], out: &mut [i8]) {
+// Same normalized binary16 rounding and subnormals as the Kotlin fallback.
+fn unit_half(value: f32) -> i16 {
+    let v = value.clamp(0., 1.);
+    if v < 1.0 / 16384.0 {
+        (v * 16777216.0 + 0.5) as i16
+    } else {
+        ((v.to_bits() - (112 << 23) + 0x1000) >> 13) as i16
+    }
+}
+
+fn finish(s: &[f32], m: &[f32; 9], ramp: &[f32], out: &mut [i8], mut fp: Option<&mut [i16]>) {
     assert_eq!(ramp.len(), RAMP * 3);
     assert_eq!(s.len() * 4, out.len() * 3);
-    for (src, dst) in s.chunks(12).zip(out.chunks_mut(16)) {
+    for (block, (src, dst)) in s.chunks(12).zip(out.chunks_mut(16)).enumerate() {
         let mut group = [0f32; 12];
         #[cfg(target_arch = "aarch64")]
         let vector = src.len() == 12;
@@ -95,26 +105,35 @@ fn finish(s: &[f32], m: &[f32; 9], ramp: &[f32], out: &mut [i8]) {
                 let x = (row[0] * c[0] + row[1] * c[1] + row[2] * c[2]).clamp(0., 1.) * 4096.;
                 let ix = (x as usize).min(4095);
                 let q = RAMP * k + ix;
-                pixel[k] = (ramp[q] + (x - ix as f32) * (ramp[q + 1] - ramp[q]) + 0.5) as u8 as i8;
+                let value = ramp[q] + (x - ix as f32) * (ramp[q + 1] - ramp[q]);
+                pixel[k] = (value + 0.5) as u8 as i8;
+                if let Some(h) = fp.as_deref_mut() {
+                    h[block * 16 + j * 4 + k] = unit_half(value / 255.);
+                }
             }
             pixel[3] = -1;
+            if let Some(h) = fp.as_deref_mut() {
+                h[block * 16 + j * 4 + 3] = 0x3c00;
+            }
         }
     }
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_example_procam_NativeCore_finishLut(
+pub extern "system" fn Java_com_example_procam_NativeCore_finishLutFp(
     env: JNIEnv,
     _class: JClass,
     lab: JFloatArray,
     matrix: JFloatArray,
     ramps: JFloatArray,
     rgba: JByteArray,
+    half: JShortArray,
 ) -> jboolean {
     let result = catch_unwind(AssertUnwindSafe(|| -> Option<()> {
         let len = env.get_array_length(&rgba).ok()? as usize;
-        if !(4..=4 * 33 * 33 * 33).contains(&len)
+        if !(4..=4 * 49 * 49 * 49).contains(&len)
             || len % 4 != 0
+            || (!half.is_null() && env.get_array_length(&half).ok()? as usize != len)
             || (env.get_array_length(&lab).ok()? as usize) < len / 4 * 3
             || env.get_array_length(&matrix).ok()? != 9
             || env.get_array_length(&ramps).ok()? as usize != RAMP * 3
@@ -128,7 +147,11 @@ pub extern "system" fn Java_com_example_procam_NativeCore_finishLut(
         env.get_float_array_region(&matrix, 0, &mut m).ok()?;
         env.get_float_array_region(&ramps, 0, &mut r).ok()?;
         let mut out = vec![0i8; len];
-        finish(&s, &m, &r, &mut out);
+        let mut fp = (!half.is_null()).then(|| vec![0i16; len]);
+        finish(&s, &m, &r, &mut out, fp.as_deref_mut());
+        if let Some(data) = fp {
+            env.set_short_array_region(&half, 0, &data).ok()?;
+        }
         env.set_byte_array_region(&rgba, 0, &out).ok()
     }));
     if matches!(result, Ok(Some(()))) {
@@ -148,7 +171,11 @@ fn lut_tail_and_neutrals() {
         0., 0., 0., 1., 0., 0., 0.5, 0., 0., 0.7, 0.6, -0.3, 0.5, 0., 0.,
     ];
     let mut out = [0; 20];
-    finish(&samples, &m, &ramp, &mut out);
+    let mut fp = [0i16; 20];
+    finish(&samples, &m, &ramp, &mut out, Some(&mut fp));
+    assert_eq!(&fp[..8], &[0, 0, 0, 0x3c00, 0x3c00, 0x3c00, 0x3c00, 0x3c00]);
+    assert_eq!(&fp[16..], &[0x3000, 0x3000, 0x3000, 0x3c00]);
+    assert_eq!(unit_half(1. / 16777216.), 1);
     assert_eq!(&out[..12], &[0, 0, 0, -1, -1, -1, -1, -1, 32, 32, 32, -1]);
     assert_eq!(&out[16..], &[32, 32, 32, -1]);
     assert!(inside(&gamut(0.7, 0.6, -0.3)));

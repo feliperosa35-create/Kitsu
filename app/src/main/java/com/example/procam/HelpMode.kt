@@ -106,7 +106,7 @@ object HelpTexts {
         e("Foto ou vídeo", "Define se o obturador tira uma foto ou grava um vídeo, inclusive com o Analógico ligado.", R.id.modeBar, R.id.modeFoto, R.id.modeVideo)
         e("Força do filme", "Intensidade do visual de filme: 100% é o efeito completo e 0% deixa a imagem original.", R.id.analogIntensity, R.id.analogIntensityLabel)
         e("Painel ao vivo", "Dados técnicos em tempo real (tempo, foco, temperatura do aparelho). Ajuda a notar se o celular está esquentando durante o vídeo.", R.id.tvLive)
-        e("Tempo de gravação", "Tempo decorrido do vídeo que está sendo gravado.", R.id.tvRecTimer)
+        e("Tempo de gravação", "O cronômetro mostra o FPS do visor após cerca de dois segundos. Confira a média do arquivo em Ferramentas após salvar o vídeo.", R.id.tvRecTimer)
         e("Nível do áudio", "Medidor do som que está sendo captado. Se chegar à parte vermelha, o áudio está estourando e vai distorcer.", R.id.audioOverlay)
         e("Modo sol", "Muda para um conjunto de ajustes para luz forte: exposição um pouco menor, balanço de branco luz do dia e vídeo de alta qualidade. Trava os controles no final.", R.id.btnSun)
         e("Executar foco A/B", "Move o foco suavemente até o ponto marcado mais distante da posição atual. Prepare A e B antes de gravar.", R.id.btnPull)

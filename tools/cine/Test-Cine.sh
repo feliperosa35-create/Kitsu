@@ -10,6 +10,6 @@ s = open(p + '/FilmLut.kt', encoding='utf-8').read()
 s = s[:s.index('/** LUTs importadas')].replace('import android.content.Context\n', '')
 open(t + '/FilmLutPart.kt', 'w', encoding='utf-8').write(s)
 PY
-cp $P/FilmGrades.kt $P/CineGrade.kt $P/Obsidiana.kt $P/Toned.kt tools/cine/CineTest.kt tools/cine/LutColorStub.kt "$T"/
+cp $P/NativeFilmTable.kt $P/FilmGrades.kt $P/CineGrade.kt $P/Obsidiana.kt $P/Toned.kt tools/cine/CineTest.kt tools/cine/LutColorStub.kt "$T"/
 kotlinc "$T"/*.kt -include-runtime -d "$T/cine.jar" 2>&1 | grep -E "error" && exit 1
 java -jar "$T/cine.jar"

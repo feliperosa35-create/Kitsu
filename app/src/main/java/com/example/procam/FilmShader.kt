@@ -130,6 +130,8 @@ uniform vec3 uZone;          // quanto do efeito da LUT entra em sombras / meios
 uniform float uSkinKeep;     // 0..1: devolve o tom de pele pré-LUT
 uniform float uLutSat;       // saturação do efeito da LUT (1 = como veio)
 uniform float uGrainRes;     // densidade do grão por resolução de saída (1 = 1080p)
+uniform sampler2D uBlueNoise;
+uniform float uBlueReady;
 
 vec2 gCrop = vec2(1.0);
 vec2 gRot = vec2(1.0, 0.0);
@@ -604,7 +606,8 @@ void main() {
             halAcc += smoothstep(0.55, 1.0, lu);
         }
         lin += glowAcc / float(NTAPS) * uGlow * 1.3;
-        lin += (halAcc / float(NTAPS)) * uHalColor * uHal * 1.6;
+        float centerHi = smoothstep(0.55, 1.0, luma(lin));
+        lin += max(halAcc / float(NTAPS) - centerHi, 0.0) * uHalColor * uHal * 1.6;
     }
 
     // --- estria anamórfica (horizontal, azulada) ---
@@ -738,13 +741,15 @@ void main() {
         float gm = 0.35 + 0.65 * (1.0 - pow(abs(l2 * 2.0 - 1.0), 2.0));
         col += (n3 - 0.5) * uGrain * gm * 0.75;
     }
-    // dither triangular (+-1 LSB): mais forte onde há pouca saturação (céu, parede, pele), onde o banding do 8 bits e do codec aparece
+    // Dither blue-noise compartilhado com DirectLut; triangular como fallback.
     {
         float cmax = max(col.r, max(col.g, col.b));
         float cmin = min(col.r, min(col.g, col.b));
         float lowSat = 1.0 - smoothstep(0.0, 0.25, cmax - cmin);
         float tri = hash12(gl_FragCoord.xy + uSeed) + hash12(gl_FragCoord.yx * 1.37 + uSeed * 0.61 + 7.0) - 1.0;
-        col += tri * (0.55 + 0.65 * lowSat) / 255.0;
+        vec2 blueUV = (gl_FragCoord.xy + vec2(mod(uSeed,64.0), mod(uSeed*17.0,64.0))) / 64.0;
+        float dither = uBlueReady > 0.5 ? texture2D(uBlueNoise, blueUV).r - 0.5 : tri * 0.5;
+        col += dither * (0.65 + 0.55 * lowSat) / 255.0;
     }
 
 #endif

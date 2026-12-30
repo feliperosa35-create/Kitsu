@@ -100,6 +100,8 @@ class FilmParams(
 ) {
     internal var retinalPreview=0
     internal var importedCube = false
+    internal var lutEdge = 33
+    internal var pendingRetinal: Pair<RetinalTuning,Boolean>? = null
     internal var pendingRecipe: LutRecipe? = null
     /** Início do ombro com LUT (0.70 = o antigo). Uma LUT importada de cinema já traz o próprio ombro: ver [FilmUi.params]. */
     var knee: Float = 0.70f
@@ -208,10 +210,10 @@ object FilmCatalog {
         g(Toned.ASFALTO.let { Toned.asGrade(it) }, "street frio, laranja vivo", c(225, 120, 45), grain = 0f, hal = 0f),
         g(Toned.PENUMBRA.let { Toned.asGrade(it) }, "escuro, verde-petróleo", c(35, 70, 60), grain = 0f, hal = 0f),
         g(Obsidiana.asGrade("Obsidiana Flat", Obsidiana.Mode.FLAT), "log para editar", c(120, 115, 110), grain = 0f, hal = 0f)
-    )
+    ) + FilmCinemaLooks.stocks
 
     /** Quantos filmes entraram no fim da lista. */
-    const val APPENDED = 4
+    const val APPENDED = 4 + FilmCinemaLooks.COUNT
 
     val fpsOptions: List<FilmFps> = listOf(
         FilmFps("Automático", "pelo estilo da câmera", -1),
@@ -263,7 +265,7 @@ object FilmCatalog {
     /** Junta corpo + lente + filme no que o shader precisa. [frameSeed] muda a cada foto (vazamento e poeira). */
     fun build(
         body: FilmBody, lens: FilmLens, film: FilmStock, frame: FilmFrame, fx: FilmFx, intensity: Float, frameSeed: Float,
-        lut: Lut? = null
+        lut: Lut? = null, lutEdge: Int = 33
     ): FilmParams {
         val rnd = java.util.Random(frameSeed.toBits().toLong() * 2654435761L)
         val leakOn = rnd.nextFloat() < body.leakProb
@@ -282,10 +284,10 @@ object FilmCatalog {
             frameType = frame.type, cardK = frame.cardK, win = frame.win, fx = fx.id,
             weave = body.weave, flicker = body.flicker, gate = body.gate,
             // uma LUT importada tem prioridade sobre o grading do filme
-            lut = lut ?: film.grade?.let { FilmGrades.ready(it) },
+            lut = lut ?: film.grade?.let { FilmGrades.ready(it,lutEdge) },
             grade = if (lut == null) film.grade else null,
             sharp = film.sharp, texture = film.texture, clarity = film.clarity
-        )
+        ).also { it.lutEdge = lutEdge }
     }
 }
 

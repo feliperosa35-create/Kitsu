@@ -136,11 +136,12 @@ internal object CubeWriter {
     fun write(lut:Lut, out:Writer) {
         val n=lut.size
         val v=Array(256) { String.format(Locale.US,"%.7f",it/255.0) }
+        if (lut.linear) out.write("# kitsu:space=linear\n")
         out.write("TITLE \"Kitsu Meu LUT\"\nLUT_3D_SIZE $n\nDOMAIN_MIN 0 0 0\nDOMAIN_MAX 1 1 1\n")
         for(b in 0 until n) for(g in 0 until n) for(r in 0 until n) {
             val i=((g*n+b)*n+r)*4
             for(k in 0..2) {
-                out.write(v[lut.rgba[i+k].toInt() and 255])
+                out.write(if (lut.half != null) lut.channel(i+k).toString() else v[lut.rgba[i+k].toInt() and 255])
                 out.write(if(k==2) "\n" else " ")
             }
         }

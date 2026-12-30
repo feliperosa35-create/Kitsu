@@ -26,6 +26,7 @@ internal object RetinalFilm {
             else if(v<=.04045) v/12.92 else ((v+.055)/1.055).pow(2.4)
         }
         val data=ByteArray(size*size*size*4)
+        val half=if(size>=33) ShortArray(data.size) else null
         val out=DoubleArray(3)
         val start=t.start.toDouble()
         for(g in linear.indices) for(b in linear.indices) for(r in linear.indices) {
@@ -60,10 +61,13 @@ internal object RetinalFilm {
                 val a=out[i].coerceIn(0.0,1.0)
                 val encoded=if(a<.018) 4.5*a else 1.099*a.pow(.45)-.099
                 val original=(if(i==0) r else if(i==1) g else b)/scale
-                data[offset+i]=((original+(encoded-original)*t.intensity/100)*255).roundToInt().coerceIn(0,255).toByte()
+                val value=(original+(encoded-original)*t.intensity/100).coerceIn(0.0,1.0)
+                data[offset+i]=(value*255).roundToInt().toByte()
+                half?.set(offset+i,toHalfBits(value.toFloat()))
             }
             data[offset+3]=(-1).toByte()
+            half?.set(offset+3,toHalfBits(1f))
         }
-        return Lut("Retinal",size,data)
+        return Lut("Retinal",size,data,half)
     }
 }

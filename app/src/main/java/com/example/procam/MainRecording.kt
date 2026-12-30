@@ -14,6 +14,7 @@ import java.io.FileDescriptor
 import android.hardware.camera2.*
 import android.media.MediaCodecInfo
 import android.media.MediaExtractor
+import android.media.MediaMetadataRetriever
 import android.media.MediaFormat
 import android.media.MediaRecorder
 import android.os.SystemClock
@@ -243,6 +244,7 @@ internal fun MainActivity.startRecording() {
     adv.setControlsEnabled(false)
     // as abas somem: ficam o painel ao vivo, o botão de gravar e os botões flutuantes de exposição.
     // O estado da trava não muda: se você travou antes de gravar, continua travado.
+    previewRateSuffix = ""
     tvRecTimer.displayText = "00:00"
     setRecordingUi(true)
 
@@ -264,6 +266,7 @@ internal fun MainActivity.startRecording() {
         }
         runOnUiThread {
             if (!recording || recorder !== mrFinal || advRec !== advFinal) return@runOnUiThread
+            film.rates.begin(SystemClock.elapsedRealtimeNanos(), film.encoderAttached, advFinal?.frames)
             shutterRecording = true
             refreshFloat()
             updateShutterIcon()
@@ -345,6 +348,53 @@ private fun hasVideoSample(fd: FileDescriptor): Boolean {
     finally { reader.release() }
 }
 
+/** Optional read-only diagnostics after MediaStore publication. File validity and
+ * the ability to start a new recording never depend on these measurements. */
+private fun ContentResolver.savedClipRate(uri: Uri): ClipRate? {
+    val pfd = openFileDescriptor(uri,"r") ?: return null
+    return ParcelFileDescriptor.AutoCloseInputStream(pfd).use { stream ->
+        val indexed = runCatching { ClipIndex(stream.channel).read() }.getOrNull()
+        if (indexed != null) return@use indexed
+        // WebM and containers without an ordinary MP4 sample table.
+        val meta = MediaMetadataRetriever()
+        val count = try {
+            meta.setDataSource(stream.fd)
+            meta.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toLongOrNull()
+        } finally { meta.release() }
+        if (count == null) return@use null
+        val reader = MediaExtractor()
+        try {
+            reader.setDataSource(stream.fd)
+            for (i in 0 until reader.trackCount) {
+                val track = reader.getTrackFormat(i)
+                if (track.getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true &&
+                    track.containsKey(MediaFormat.KEY_DURATION)) {
+                    return@use ClipRate.fromTrack(count,1_000_000L,track.getLong(MediaFormat.KEY_DURATION))
+                }
+            }
+            null
+        } finally { reader.release() }
+    }
+}
+
+private fun MainActivity.reportSavedClip(uri: Uri, message: String, report: String) {
+    val ended = recEndElapsedNs
+    val requested = recFps
+    val resolver = applicationContext.contentResolver
+    ioExec.trySubmit {
+        val info = runCatching { resolver.savedClipRate(uri) }.getOrNull()
+        ui.post {
+            if (isDestroyed || isFinishing || ended != recEndElapsedNs || recording) return@post
+            val fileText = if (info == null) uiText("FPS do arquivo indisponível") else
+                uiText("Arquivo %.1f fps · %d quadros".format(info.fps,info.frames))
+            tvLast.displayText = report + "\n" + fileText + "\n" + uiText("FPS pedido $requested")
+            if (steadyResumed) localizedToast(this,
+                if (info == null) message else uiText("Vídeo salvo · %.1f fps".format(info.fps)),
+                Toast.LENGTH_LONG).show()
+        }
+    }
+}
+
 private data class ClipResult(
     val saved: Boolean, val size: Long, val description: String, val message: String
 )
@@ -401,6 +451,10 @@ internal fun MainActivity.stopRecording() {
     val active = session
     recording = false
     shutterRecording = false
+    val measurements = if (preparing) "" else
+        film.clipMeasurements(SystemClock.elapsedRealtimeNanos(),advRec?.frames)
+    film.rates.end()
+    previewRateSuffix = ""
     liveRecordingSample = null
     autoEvBeforeManual = null
     recEndElapsedNs = SystemClock.elapsedRealtimeNanos()
@@ -430,9 +484,10 @@ internal fun MainActivity.stopRecording() {
         ui.post {
             clipSaving = false
             if (isDestroyed || isFinishing) return@post
-            tvLast.displayText = if (preparing) "Preparação do vídeo cancelada" else
+            val report = if (preparing) "Preparação do vídeo cancelada" else
                 "Última gravação" + bitrateReport(result.saved, result.size) +
-                    result.description + logSummary + stabilization
+                    result.description + logSummary + stabilization + measurements
+            tvLast.displayText = report
             listOf(sbBitrate, spCodec, spFps, spRes, spLens, spForceRes, spForceFps).forEach { it.isEnabled = true }
             swMoreCodecs.isEnabled = moreCodecsAvailable
             adv.setControlsEnabled(true)
@@ -440,8 +495,10 @@ internal fun MainActivity.stopRecording() {
             btnRec.alpha = 1f
             btnRec.isEnabled = true
             setRecordingUi(false)
-            if (steadyResumed) {
-                if (result.saved) setGalleryThumb(output.uri)
+            if (result.saved && output.uri != null) {
+                reportSavedClip(output.uri, result.message, report)
+                if (steadyResumed) setGalleryThumb(output.uri)
+            } else if (steadyResumed) {
                 localizedToast(this, result.message, Toast.LENGTH_LONG).show()
             }
         }

@@ -161,6 +161,7 @@ class MainActivity : AppCompatActivity() {
     @Volatile internal var clipSaving = false
     internal var detachingClip = false
     internal var recStartElapsedNs = 0L
+    internal var previewRateSuffix = ""
     internal var recEndElapsedNs = 0L
 
     // ---- painel ao vivo, resumo da última gravação e controles que aparecem só gravando ----
@@ -570,9 +571,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        updates.destroy()
-        filmPanel?.releaseEditor()
-        super.onDestroy()
+        try {
+            updates.destroy()
+            filmPanel?.releaseEditor()
+        } finally {
+            // Do not interrupt an in-progress JPEG, DNG or MediaStore commit.
+            ioExec.shutdown()
+            procExec.shutdown()
+            super.onDestroy()
+        }
     }
 
     // ---------- Nova tela (visual da referência) ----------
@@ -719,7 +726,7 @@ class MainActivity : AppCompatActivity() {
                     return@OnImageAvailableListener
                 } finally { img.close() }
                 if (r !== imageReader || selfie.receive(r, ts, nv21)) return@OnImageAvailableListener
-                ioExec.execute { offerFrame(nv21ToJpeg(nv21, w, h, ts, ori)) }
+                ioExec.trySubmit { offerFrame(nv21ToJpeg(nv21, w, h, ts, ori)) }
                 return@OnImageAvailableListener
             }
         }
@@ -730,7 +737,7 @@ class MainActivity : AppCompatActivity() {
         if (!lastShotFront) {
             val aspect = shotAspect
             val look = shotFilm
-            ioExec.execute { savePhoto(bytes, aspect, look, mirror = false) }
+            ioExec.trySubmit { savePhoto(bytes, aspect, look, mirror = false) }
             return@OnImageAvailableListener
         }
         offerFrame(bytes)
@@ -770,8 +777,14 @@ class MainActivity : AppCompatActivity() {
         private var lastPreview=java.lang.ref.WeakReference<CameraCaptureSession>(null)
         override fun onCaptureCompleted(s: CameraCaptureSession, req: CaptureRequest, r: TotalCaptureResult) {
             if (s === session) videoStab.observe(s, req, r)
-            if (s === session && isFilmReady && film.encoderAttached && film.showLook)
+            if (s === session && shutterRecording && isFilmReady) {
                 film.rates.captured.incrementAndGet()
+                film.rates.probe?.let { probe ->
+                    val ae = req.get(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE)
+                    probe.capture(s,r.get(CaptureResult.SENSOR_TIMESTAMP),r.get(CaptureResult.SENSOR_EXPOSURE_TIME),
+                        ae?.lower,ae?.upper)
+                }
+            }
             if (s===session && isFilmReady && film.steady.enabled) {
                 r.get(CaptureResult.SENSOR_TIMESTAMP)?.let { film.steady.captured(s,it) }
             }
@@ -887,7 +900,12 @@ class MainActivity : AppCompatActivity() {
             val elapsed = (now - recStartElapsedNs).coerceAtLeast(0L)
             val sec = elapsed / 1_000_000_000L
             val clock = "%02d:%02d".format(sec / 60, sec % 60)
-            if (!pro.timecode) tvRecTimer.displayText = klog.timer + clock
+            val previous = film.rates.sample
+            val current = film.rates.poll(now, advRec?.frames)
+            if (current !== previous && current != null) {
+                previewRateSuffix = " · " + uiText("Visor") + " %.1f fps".format(current.preview)
+            }
+            if (!pro.timecode) tvRecTimer.displayText = klog.timer + clock + previewRateSuffix
             refreshFloat()
             if (shutterRecording && thermalCritical()) {
                 requestClipStop()
@@ -895,10 +913,11 @@ class MainActivity : AppCompatActivity() {
                 return
             }
             val display = spLive.selectedItemPosition
-            val rates = if (display != 0 && film.encoderAttached && film.showLook) panelReading("Taxas") {
-                film.rates.panel(recStartElapsedNs, now, advRec?.frames ?: 0L)
-            } else ""
             if (display == 2 || (display == 1 && elapsed < 1_000_000_000L)) {
+                val rates = panelReading("Taxas") {
+                    val mode = if (film.encoderAttached && film.showLook) "\n" + film.rates.mode else ""
+                    mode + (current?.panel() ?: "")
+                }
                 tvLive.displayText = panelReading("Gravação") { liveText(clock) } + rates +
                     (if (steadyEnabled) panelReading("Estabilização") { "\n" + videoStab.live() + film.steady.stats() } else "") +
                     panelReading("Foco") { "\n" + focusText() } +

@@ -82,6 +82,14 @@ internal class EglCore(window: Any?, pw: Int = 1, ph: Int = 1, preferEs3:Boolean
         if (!EGL14.eglMakeCurrent(dpy, surf, surf, ctx)) { release(); throw RuntimeException("eglMakeCurrent falhou") }
     }
 
+    fun prewarm(dir: File, recipe: WarmRecipe): FilmWarmup? {
+        val config = cfg ?: return null
+        val types = IntArray(1)
+        if (!EGL14.eglGetConfigAttrib(dpy,config,EGL14.EGL_SURFACE_TYPE,types,0) ||
+            types[0] and EGL14.EGL_PBUFFER_BIT == 0) return null
+        return FilmWarmup(dpy,config,ctx,dir,recipe).also { it.start() }
+    }
+
     fun swap(): Boolean = EGL14.eglSwapBuffers(dpy, surf)
 
     /** Superfície extra (entrada do codificador de vídeo), no mesmo contexto. */
@@ -117,36 +125,72 @@ internal class EglCore(window: Any?, pw: Int = 1, ph: Int = 1, preferEs3:Boolean
 /** Programa do filme + desenho do quadrado de tela cheia. */
 internal class FilmProgram(external: Boolean, taps: Int, copyOnly: Boolean = false, customFragment: String? = null, lite: Boolean = false, liveLut: Boolean = false,
                            customVertex: String? = null, private val direct: Boolean = false,
-                           private val quality: Boolean = false, private val finish: Boolean = false) {
+                           private val quality: Boolean = false, private val finish: Boolean = false, binaryDir: File? = null,
+                           val nativeBatch: Boolean = false, val volumeLut:Boolean=false) {
     private val id: Int
+    private val inputEdgeLimit = FilmLutGl.maxEdge()
+    private val parameterBlock:FilmParameterBlock?
+    /** Definido por DirectLut quando há brilho pronto na unidade 7. */
+    var glowReady = false
+    var clarityReady = false
+    var finishReady = false
+    var sharedBlueTexture = 0
+    private var directSamplersSet=false
+    private val lastTexMatrix=FloatArray(16){Float.NaN}
+    private val lastVertexMatrix=FloatArray(4){Float.NaN}
+    private fun matrix4(name:String, values:FloatArray) {
+        val loc=u(name)
+        if(loc<0) return
+        if(!direct || !nativeBatch || !lastTexMatrix.contentEquals(values)) {
+            GLES20.glUniformMatrix4fv(loc,1,false,values,0)
+            if(direct && nativeBatch) values.copyInto(lastTexMatrix, endIndex=16)
+        }
+    }
+    private fun matrix2(name:String, values:FloatArray) {
+        val loc=u(name)
+        if(loc<0) return
+        if(!direct || !nativeBatch || !lastVertexMatrix.contentEquals(values)) {
+            GLES20.glUniformMatrix2fv(loc,1,false,values,0)
+            if(direct && nativeBatch) values.copyInto(lastVertexMatrix,endIndex=4)
+        }
+    }
+    private var blueSamplerSet=false
     private val loc = HashMap<String, Int>()
+    private val batch = if(nativeBatch) FilmUniformBatch() else null
     private val quad: FloatBuffer = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer().apply {
         put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0)
     }
 
     init {
-        val vs = compile(GLES20.GL_VERTEX_SHADER, customVertex ?: FilmShader.VERTEX)
-        val fs = try {
-            compile(GLES20.GL_FRAGMENT_SHADER, customFragment ?: if (copyOnly) FilmShader.COPY_EXTERNAL
-                else FilmShader.fragment(external, taps, lite, liveLut))
-        } catch (ex: RuntimeException) {
+        val vertex = customVertex ?: FilmShader.VERTEX
+        val fragment = customFragment ?: if (copyOnly) FilmShader.COPY_EXTERNAL
+            else FilmShader.fragment(external, taps, lite, liveLut)
+        val binary = FilmProgramCache.key(binaryDir, vertex, fragment)
+        val loaded = FilmProgramCache.load(binary)
+        id = if (loaded != 0) loaded else {
+            val vs = compile(GLES20.GL_VERTEX_SHADER, vertex)
+            val fs = try { compile(GLES20.GL_FRAGMENT_SHADER, fragment) }
+                catch (ex: RuntimeException) { GLES20.glDeleteShader(vs); throw ex }
+            val program = GLES20.glCreateProgram()
+            FilmProgramCache.hint(program, binary)
+            GLES20.glAttachShader(program, vs)
+            GLES20.glAttachShader(program, fs)
+            GLES20.glBindAttribLocation(program, 0, "aPos")
+            GLES20.glLinkProgram(program)
+            val ok = IntArray(1)
+            GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, ok, 0)
             GLES20.glDeleteShader(vs)
-            throw ex
+            GLES20.glDeleteShader(fs)
+            if (ok[0] == 0) {
+                val error = GLES20.glGetProgramInfoLog(program)
+                GLES20.glDeleteProgram(program)
+                throw RuntimeException("link do shader: " + error)
+            }
+            FilmProgramCache.store(program, binary)
+            program
         }
-        id = GLES20.glCreateProgram()
-        GLES20.glAttachShader(id, vs)
-        GLES20.glAttachShader(id, fs)
-        GLES20.glBindAttribLocation(id, 0, "aPos")
-        GLES20.glLinkProgram(id)
-        val ok = IntArray(1)
-        GLES20.glGetProgramiv(id, GLES20.GL_LINK_STATUS, ok, 0)
-        GLES20.glDeleteShader(vs)
-        GLES20.glDeleteShader(fs)
-        if (ok[0] == 0) {
-            val error = GLES20.glGetProgramInfoLog(id)
-            GLES20.glDeleteProgram(id)
-            throw RuntimeException("link do shader: " + error)
-        }
+        parameterBlock=try {if(volumeLut)FilmParameterBlock(id) else null}
+            catch(ex:RuntimeException){GLES20.glDeleteProgram(id);throw ex}
         if (customFragment == null && !copyOnly) setSpiral(taps)
     }
 
@@ -180,11 +224,53 @@ internal class FilmProgram(external: Boolean, taps: Int, copyOnly: Boolean = fal
     }
 
     private fun u(n: String): Int = loc.getOrPut(n) { GLES20.glGetUniformLocation(id, n) }
-    private fun f1(n: String, v: Float) = GLES20.glUniform1f(u(n), v)
-    private fun f3(n: String, a: FloatArray, o: Int = 0) = GLES20.glUniform3f(u(n), a[o], a[o + 1], a[o + 2])
+    private fun f1(n:String,v:Float) {val l=u(n); if(batch!=null) batch.set(l,1,v) else GLES20.glUniform1f(l,v)}
+    private fun f2(n:String,x:Float,y:Float) {val l=u(n); if(batch!=null) batch.set(l,2,x,y) else GLES20.glUniform2f(l,x,y)}
+    private fun f3(n:String,a:FloatArray,o:Int=0) {val l=u(n); if(batch!=null) batch.set(l,3,a[o],a[o+1],a[o+2]) else GLES20.glUniform3f(l,a[o],a[o+1],a[o+2])}
+    private fun f4(n:String,x:Float,y:Float,z:Float,w:Float) {val l=u(n); if(batch!=null) batch.set(l,4,x,y,z,w) else GLES20.glUniform4f(l,x,y,z,w)}
 
     /** Textura da imagem na unidade 0 e a do carimbo na unidade 1 já devem estar ligadas. */
     private var naturalTex=0
+    private var blueTex=0
+    private var blueAttempted=false
+    /** 64² limiares de blue noise do próprio Kitsu, em unidade distinta da LUT/K-Log. */
+    private fun bindBlue() {
+        val loc = u("uBlueNoise")
+        if (loc < 0) return
+        if(!blueSamplerSet) {GLES20.glUniform1i(loc,5);blueSamplerSet=true}
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE5)
+        if(sharedBlueTexture!=0) {
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D,sharedBlueTexture)
+            f1("uBlueReady",1f)
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+            return
+        }
+        if (!blueAttempted) {
+            blueAttempted = true
+            val ids = IntArray(1)
+            GLES20.glGenTextures(1, ids, 0)
+            blueTex = ids[0]
+            if (blueTex != 0) {
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, blueTex)
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST)
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_NEAREST)
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_REPEAT)
+                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_REPEAT)
+                val tile = ByteBuffer.allocateDirect(64 * 64 * 4)
+                for (v in KBlue.bytes) { tile.put(v); tile.put(v); tile.put(v); tile.put(255.toByte()) }
+                tile.rewind()
+                GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, 64, 64, 0,
+                    GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, tile)
+                if (GLES20.glGetError() != GLES20.GL_NO_ERROR) {
+                    GLES20.glDeleteTextures(1, ids, 0)
+                    blueTex = 0
+                }
+            }
+        }
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, blueTex)
+        f1("uBlueReady", if (blueTex != 0) 1f else 0f)
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
+    }
     private fun bindKncs(k:Kncs, imported:Boolean, split:Boolean) {
         val slot=u("uNaturalTable")
         if(slot>=0) {
@@ -209,18 +295,26 @@ internal class FilmProgram(external: Boolean, taps: Int, copyOnly: Boolean = fal
         lod: Float = 0f, grainRes: Float = 1f, kncs:Kncs=Kncs.OFF, turn: Int = FrameTurn.quarter, split:Boolean=false
     ) {
         GLES20.glUseProgram(id)
-        GLES20.glUniformMatrix2fv(u("uA"), 1, false, vertexA, 0)
+        bindBlue()
+        matrix2("uA",vertexA)
         if (!direct) bindKncs(kncs,p.importedCube,split && preview)
         if (direct) {
-            GLES20.glUniform1i(u("uTex"), 0)
-            GLES20.glUniform1i(u("uBaked"), 3)
-            GLES20.glUniformMatrix4fv(u("uTexMat"), 1, false, texMat, 0)
+            parameterBlock?.bind(aspect,p.intensity,seed,p.grain,p.grainSize,grainRes)
+            if(!directSamplersSet) {
+                for((n,unit) in listOf("uTex" to 0,"uBaked" to 3,"uFinishTable" to 6,"uGlow" to 7,"uClarityTable" to 4,"uStamp" to 1)) {
+                    val l=u(n)
+                    if(l>=0) GLES20.glUniform1i(l,unit)
+                }
+                directSamplersSet=true
+            }
+            f1("uFinishReady", if (finishReady) 1f else 0f)
+            matrix4("uTexMat",texMat)
             f1("uFlipY", flipY)
             f1("uCrop", p.crop)
             if (p.frameType != 0) {
                 val (cardK, win) = orientedCard(p.frameType, p.cardK, p.win, turn % 2 == 1 || srcAspect > 1f)
                 f1("uFrameType", p.frameType.toFloat()); f1("uTurn", turn.toFloat()); f1("uCardK", cardK)
-                GLES20.glUniform4f(u("uWin"), win[0], win[1], win[2], win[3])
+                f4("uWin", win[0], win[1], win[2], win[3])
                 f1("uSrcAspect", srcAspect); f1("uAspect", aspect)
             }
             if (quality || finish) {
@@ -236,16 +330,20 @@ internal class FilmProgram(external: Boolean, taps: Int, copyOnly: Boolean = fal
                 val fine = 1.15f * p.texture + 1.6f * p.sharp
                 val amount = ((fine + 0.8f * clarity) * p.intensity).coerceIn(-1f, 1.6f)
                 val radius = if (kotlin.math.abs(clarity) > kotlin.math.abs(fine)) 0.012f else 0.0026f
-                GLES20.glUniform2f(u("uLocal"), amount, radius)
+                f2("uLocal", if (lod >= 3f) 0f else amount, radius)
+                f2("uOptics", if (lod >= 2f) 0f else p.glow,
+                    if (lod >= 2f) 0f else p.hal)
+                f3("uHalColor", p.halColor)
+                f1("uGlowReady", if (glowReady) 1f else 0f)
+                f1("uClarityReady", if (clarityReady) 1f else 0f)
             }
             if (p.dist != 0f || p.vig > 0f || p.stampKind > 0) {
-                GLES20.glUniform1i(u("uStamp"), 1)
                 f1("uAspect", aspect)
                 f1("uDist", p.dist)
                 f1("uVig", p.vig)
                 f1("uIntensity", p.intensity)
                 f1("uStampOn", if (p.stampKind > 0) 1f else 0f)
-                GLES20.glUniform4f(u("uStampRect"), stampRect[0], stampRect[1], stampRect[2], stampRect[3])
+                f4("uStampRect", stampRect[0], stampRect[1], stampRect[2], stampRect[3])
             }
             drawQuad()
             return
@@ -256,14 +354,14 @@ internal class FilmProgram(external: Boolean, taps: Int, copyOnly: Boolean = fal
         // 8 mm vintage: tremida e cintilação só existem no vídeo (movimento); a janela arredondada vale nos dois
         f1("uWeave", p.weave * motion); f1("uFlicker", p.flicker * motion); f1("uGate", p.gate); f1("uMotion", motion)
         GLES20.glUniform1i(u("uLut"), 2)
-        f1("uLutOn", if (p.lut != null) 1f else 0f); f1("uLutSize", (p.lut?.size ?: 2).toFloat())
+        f1("uLutOn", if (p.lut != null) 1f else 0f); f1("uLutSize", minOf(inputEdgeLimit, p.lut?.size ?: 2).toFloat())
         f1("uFrameType", p.frameType.toFloat()); f1("uTurn", turn.toFloat())
         val (cardK, win) = orientedCard(p.frameType, p.cardK, p.win, turn % 2 == 1 || srcAspect > 1f)
         f1("uCardK", cardK)
         GLES20.glUniform4f(u("uWin"), win[0], win[1], win[2], win[3])
         GLES20.glUniform1i(u("uTex"), 0)
         GLES20.glUniform1i(u("uStamp"), 1)
-        GLES20.glUniformMatrix4fv(u("uTexMat"), 1, false, texMat, 0)
+        matrix4("uTexMat",texMat)
         f1("uFlipY", flipY); f1("uAspect", aspect); f1("uSeed", seed); f1("uFrame", p.frameSeed)
         f1("uCrop", p.crop); f1("uDist", p.dist); f1("uCA", p.ca); f1("uSoft", p.soft); f1("uGlow", p.glow)
         f1("uStreak", p.streak); f1("uVig", p.vig); f1("uSharp", p.sharp)
@@ -310,6 +408,7 @@ internal class FilmProgram(external: Boolean, taps: Int, copyOnly: Boolean = fal
     }
 
     private fun drawQuad() {
+        batch?.flush()
         GLES20.glEnableVertexAttribArray(0)
         GLES20.glVertexAttribPointer(0, 2, GLES20.GL_FLOAT, false, 0, quad)
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
@@ -317,7 +416,9 @@ internal class FilmProgram(external: Boolean, taps: Int, copyOnly: Boolean = fal
     }
 
     fun release() {
+        parameterBlock?.release()
         if(naturalTex!=0) GLES20.glDeleteTextures(1,intArrayOf(naturalTex),0)
+        if(blueTex!=0) GLES20.glDeleteTextures(1,intArrayOf(blueTex),0)
         GLES20.glDeleteProgram(id)
     }
 
@@ -328,11 +429,22 @@ internal class FilmProgram(external: Boolean, taps: Int, copyOnly: Boolean = fal
 
 /** Envia a faixa 2D da LUT para a unidade de textura 2. */
 internal object FilmLutGl {
+    fun maxEdge(): Int {
+        val limit = IntArray(1)
+        GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE,limit,0)
+        return when {
+            limit[0] >= 49*49 -> 49
+            limit[0] >= 33*33 -> 33
+            else -> kotlin.math.sqrt(limit[0].toDouble()).toInt().coerceAtLeast(2)
+        }
+    }
+
     /**
      * [half]: sobe a tabela em RGBA16F (OpenGL ES 3 e [Lut.half] disponível), sem quantizar sombras e ombros em 8 bits.
      * [sameFormat]: a textura que já existe tem este mesmo formato e tamanho (só então vale o glTexSubImage2D).
      */
-    fun upload(lut: Lut, tex: Int = 0, reuse: ByteBuffer? = null, sameSize: Boolean = false, half: Boolean = false): Int {
+    fun upload(original: Lut, tex: Int = 0, reuse: ByteBuffer? = null, sameSize: Boolean = false, half: Boolean = false): Int {
+        val lut = original.reduced(maxEdge())
         var id = tex
         if (id == 0) {
             val t = IntArray(1)
@@ -348,7 +460,7 @@ internal object FilmLutGl {
         GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
         val hs = lut.half
         if (half && hs != null) {
-            val hb = ByteBuffer.allocateDirect(hs.size * 2).order(ByteOrder.nativeOrder())
+            val hb = halfUploadBuffer(reuse,hs.size * 2)
             hb.asShortBuffer().put(hs)
             hb.rewind()
             GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 4)
@@ -432,6 +544,9 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     TextureView(ctx, attrs), TextureView.SurfaceTextureListener {
 
     @Volatile var params: FilmParams? = null
+    init {
+        FilmPerf.debugBuild = ctx.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+    }
     internal val steady = SteadyGl(ctx)
     @Volatile var showLook = true
     /** Chamado na thread principal quando a superfície do vídeo fica disponível. */
@@ -470,21 +585,73 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     private var lutLoaded: Lut? = null
     private var lutLoadedHalf = false
     private val livePrograms = LiveLutPrograms()
-    private val directLut = DirectLut()
-    private val qualityLut = DirectLut(quality = true)
+    private val directLut = DirectLut(binaryDir = File(context.cacheDir, "film-binaries-b9"))
+    private val qualityLut = DirectLut(quality = true, binaryDir = File(context.cacheDir, "film-binaries-b9"))
+    private val perfTimer = GlTimer()
+    private val sharedFrame = FilmSharedFrame()
+    private var sharedSlow = false
+    private var sharedOverload = 0
+    private var encoderSwapConfigured=false
+    private var perfStartNs=0L
+    private var perfLastNs=0L
+    private var perfLastInputs=0L
+    private var perfLastSent=0L
+    private var perfLastPreview=0L
+    private var perfSharedFrames=0
     internal val rates = VideoRates()
+    internal fun clipMeasurements(now: Long, encoded: Long?) =
+        rates.summary(now,encoded,showLook,fpsLimit,governor.worstLevel)
     private var lastPreviewNs = 0L
     private var lastInputNs = 0L
-    // A chave anterior "fast" mantém a escolha do Live 2 ao instalar a atualização.
-    @Volatile internal var videoLutMode = if (context.getSharedPreferences("lut_live", 0)
-        .getBoolean("fast", true)) VideoLutMode.LIGHT else VideoLutMode.QUALITY
+    private val isBetaApp=context.packageName.endsWith(".beta")
+    internal val videoLutModes = if(isBetaApp) VideoLutMode.betaModes else listOf(VideoLutMode.LIGHT,VideoLutMode.QUALITY)
+    private val lutPrefs=context.getSharedPreferences("lut_live",0)
+    private var warmup: FilmWarmup? = null
+    private var lastWarm: WarmRecipe? = null
+    private var lastParams: FilmParams? = null
+    private var lastQuality = false
+    private val binaries = File(context.cacheDir,"film-binaries-b9")
+
+    // Only GL thread mutates the launch state. At most one active worker per view.
+    private fun precompile(e: EglCore) {
+        if (!allowPipe || encoderAttached || warmup?.finished == false) return
+        val p = params ?: return
+        val quality = videoLutMode.highQuality
+        if (p === lastParams && quality == lastQuality) return
+        lastParams = p
+        lastQuality = quality
+        val recipe = WarmRecipe.of(p, quality)
+        if (lastWarm == recipe) return
+        lastWarm = recipe
+        warmup = runCatching { e.prewarm(binaries,recipe) }.getOrNull()
+    }
+
+    private fun initialVideoLutMode():VideoLutMode {
+        if(!isBetaApp) return if(lutPrefs.getBoolean("fast",true)) VideoLutMode.LIGHT else VideoLutMode.QUALITY
+        val migrated=lutPrefs.getBoolean("specialized_default_beta4",false)
+        val mode=VideoLutMode.initialBeta(lutPrefs.getString("mode_beta",null),migrated)
+        if(!migrated || lutPrefs.getString("mode_beta",null)!=mode.name) {
+            // Applies to an update from Beta 1–3 as well as a fresh install, once only.
+            lutPrefs.edit().putString("mode_beta",mode.name).putBoolean("fast",!mode.highQuality)
+                .putBoolean("specialized_default_beta4",true).apply()
+        }
+        return mode
+    }
+    @Volatile internal var videoLutMode=initialVideoLutMode()
         private set
 
+    internal val lutEdge: Int get() = if(videoLutMode.specialized) 49 else 33
+    init {
+        if (isBetaApp) {
+            val assets = context.applicationContext.assets
+            FilmGrades.openNative = { path -> assets.open(path) }
+        }
+    }
+
     internal fun selectVideoLut(mode: VideoLutMode) {
-        if (encoderAttached || mode == videoLutMode) return
+        if (encoderAttached || mode == videoLutMode || mode !in videoLutModes) return
         videoLutMode = mode
-        context.getSharedPreferences("lut_live", 0).edit()
-            .putBoolean("fast", mode == VideoLutMode.LIGHT).apply()
+        lutPrefs.edit().putBoolean("fast",!mode.highQuality).putString("mode_beta",mode.name).apply()
     }
     private var lutFiltered = false
     private fun filterLiveTable(linear: Boolean) {
@@ -597,9 +764,9 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         val steadyBudget = if (steady.enabled) steady.displayBudget else 0
         // Gravando com filme: o visor é uma 2ª passada do shader; um visor menor (o compositor amplia) libera a GPU para o arquivo
         val recBudget = when {
-            showLook && params?.lut != null && (animateDust || videoLutMode == VideoLutMode.LIGHT) -> when {
+            showLook && params?.lut != null && (animateDust || !videoLutMode.highQuality) -> when {
                 encoderAttached && governor.fileDegraded -> 360*640
-                videoLutMode == VideoLutMode.QUALITY && (!encoderAttached || !governor.displayLite) -> 540*960
+                videoLutMode.highQuality && (!encoderAttached || !governor.displayLite) -> 540*960
                 else -> 432*768
             }
             encoderAttached && params != null && showLook -> governor.displayPixels
@@ -656,6 +823,7 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
                 halfLut=allowPipe
                 pipeSupported=allowPipe
                 egl = e
+                precompile(e)
                 prog = FilmProgram(true, DeviceProfile.previewTaps)   // prévia: 4 amostras no perfil FULL (eram 8); a gravação usa 5 (progEnc)
                 progEnc = FilmProgram(true, DeviceProfile.encoderTaps)
                 copyProgram = if(allowPipe) FilmProgram(true,0,customFragment=
@@ -700,7 +868,9 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         return true
     }
 
-    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {}
+    override fun onSurfaceTextureUpdated(st: SurfaceTexture) {
+        if (encoderAttached) rates.previewUpdated(true, SystemClock.elapsedRealtimeNanos())
+    }
 
     /** Superfície para a sessão da câmera (bloqueia por até ~2 s na primeira vez). Null se ainda não estiver pronta. */
     fun cameraSurface(bw: Int, bh: Int): Surface? {
@@ -768,16 +938,19 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         val e = egl ?: return
         val st = camST ?: return
         val pr = prog ?: return
+        if (!encoderAttached) precompile(e)
         sampleReader?.poll()
         monitorReader?.poll()
         try {
             st.updateTexImage()
         } catch (_: Exception) { return }
         val stamp = st.timestamp
-        if (encoderAttached && showLook) {
-            if (stamp > 0L && stamp == lastInputNs) return
+        if (encoderAttached) {
+            val repeated = stamp > 0L && stamp == lastInputNs
+            // Preserve the original film gate. Measuring a copy-only route must not drop a frame.
+            if (repeated && showLook) return
+            if (!repeated) rates.inputs++
             lastInputNs = stamp
-            rates.inputs++
         }
         // Several callbacks can point to the same newest frame after a GPU stall.
         // Processing it twice would clear the tracker because delta time is zero.
@@ -848,7 +1021,7 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
             val done: (Bitmap?) -> Unit = { bmp -> mainSamples.post { request.done(bmp) } }
             if (monitorReader?.submit(request.w,request.h,sz[0],sz[1],null,done) != true) done(null)
         }
-        if (e.swap() && encoderAttached && showLook) rates.previews++
+        if (e.swap() && encoderAttached) rates.previews++
     }
 
     private fun bindInput() {
@@ -930,6 +1103,7 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         val frameStart = SystemClock.elapsedRealtimeNanos()
         val pts = gate.accept(camTs, lim)
         if (pts < 0L) return
+        perfTimer.beginFrame()
         val stepMs = if (lim > 0) (1000L / lim).coerceAtLeast(1L) else 56L
         val clockMs = if (lim > 0 && pts > 0L) pts / 1_000_000L else SystemClock.uptimeMillis()
         val seed = ((clockMs / stepMs) % 4999L).toFloat() + 1f
@@ -943,8 +1117,9 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         if (p.lut !== lutLoaded) {
             val l = p.lut
             if (l != null) {
-                if ((uploadBuffer?.capacity() ?: 0) < l.rgba.size) uploadBuffer=ByteBuffer.allocateDirect(l.rgba.size)
                 var useHalf = halfLut && l.half != null
+                val needed = if (useHalf) l.rgba.size * 2 else l.rgba.size
+                if ((uploadBuffer?.capacity() ?: 0) < needed) uploadBuffer=ByteBuffer.allocateDirect(needed)
                 GLES20.glGetError()
                 lutTex=FilmLutGl.upload(l,lutTex,uploadBuffer,l.size==lutLoaded?.size && useHalf==lutLoadedHalf,useHalf)
                 if (useHalf && GLES20.glGetError() != GLES20.GL_NO_ERROR) {
@@ -995,15 +1170,16 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
             return
         }
         val recording = encoderAttached
-        val quality = videoLutMode == VideoLutMode.QUALITY
+        val quality = videoLutMode.highQuality
         val video = recording || animateDust
         val quick = p.lut != null && (video || !quality)
         // Mesma tabela para o visor e o arquivo. Se a GPU rejeitar a grade
         // maior, tenta o modo Leve antes do programa completo de filme.
         val eligible = !split && video && quick && directLut.supports(p)
         if (eligible) filterLiveTable(false)
-        val high = if (eligible && quality) qualityLut.prepare(p, slot == null, sz, texMat,frameColor,allowCompile=!recording) else null
-        val direct = high ?: if (eligible) directLut.prepare(p, slot == null, sz, texMat,frameColor,allowCompile=!recording) else null
+        val high = if (eligible && quality) qualityLut.prepare(p, slot == null, sz, texMat,frameColor,allowCompile=!recording,
+            aspect=aspect,timer=perfTimer,beta=videoLutMode.beta,inputW=inputW,inputH=inputH,computeGroup=videoLutMode.computeGroup,specialized=videoLutMode.specialized,fp16=videoLutMode.fp16,sourceHalf=lutLoadedHalf) else null
+        val direct = high ?: if (eligible) directLut.prepare(p, slot == null, sz, texMat,frameColor,allowCompile=!recording,aspect=aspect,timer=perfTimer,beta=videoLutMode.beta,inputW=inputW,inputH=inputH,computeGroup=videoLutMode.computeGroup,specialized=videoLutMode.specialized,fp16=videoLutMode.fp16,sourceHalf=lutLoadedHalf) else null
         val fast = if (quick && direct == null && !quality) livePrograms.get(slot == null,allowCompile=!recording) else null
         filterLiveTable(fast != null)
         val encoderProgram = direct ?: fast?.encoder ?:
@@ -1018,8 +1194,19 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
             if (recording && governor.displayLite) {
                 (if (slot==null) progLite else pipe?.liteLook(allowCompile=false)) ?: fullPreview
             } else fullPreview
+        val due = !recording || !governor.displayLite ||
+            VideoRates.previewDue(time, lastPreviewNs, if (lim > 0) lim else nominalFps)
+        sharedFrame.invalidate()
+        val rotated = kotlin.math.abs(texMat[0]) < 0.5f && kotlin.math.abs(texMat[5]) < 0.5f
+        val share = recording && due && high != null && slot == null && !steady.enabled && !governor.displayLite &&
+            !sharedSlow && sharedFrame.ready && p.frameType == 0 && p.stampKind == 0 && p.dist == 0f && mirrorFile == 0 &&
+            !turnOutput && (p.glow>0f || p.hal>0f || kotlin.math.abs(p.clarity+p.apply.clarityBoost)>0.001f ||
+                p.sharp>0f || p.texture>0f) &&
+            FilmSharePolicy.eligible(sz[0],sz[1],encW,encH,inputW,inputH,rotated)
         if (recording) {
             rates.mode = when {
+                direct?.volumeLut==true -> if (videoLutMode.specialized && (if(high!=null)qualityLut else directLut).specialRoute.startsWith("mask=")) "LUT Beta 3D · Especializada" else if(high!=null) "LUT Qualidade · Beta 3D" else "LUT Leve · Beta 3D"
+                direct?.nativeBatch==true -> if (videoLutMode.specialized && (if(high!=null)qualityLut else directLut).specialRoute.startsWith("mask=")) "LUT Beta atlas · Especializada" else if(high!=null) "LUT Qualidade · Beta atlas" else "LUT Leve · Beta atlas"
                 high != null -> qualityLut.description
                 direct != null -> if (quality) "LUT Leve · compat." else directLut.description
                 fast != null -> "LUT compat."
@@ -1028,27 +1215,64 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
             }
             // Enfileire antes de aguardar a janela. A matriz do slot permanece
             // válida nas duas superfícies. O relógio do arquivo nunca é limitado pelo visor.
-            drawEncoder(e,encoderProgram,p,seed,dust,pts)
+            val t0 = SystemClock.elapsedRealtimeNanos()
+            drawEncoder(e,encoderProgram,p,seed,dust,pts,shared=share)
+            if (FilmPerf.enabled) FilmPerf.add("cpu_arquivo", (SystemClock.elapsedRealtimeNanos() - t0) / 1_000_000f)
             GLES20.glViewport(0,0,sz[0],sz[1])
         }
-        val due = !recording || !governor.displayLite ||
-            VideoRates.previewDue(time, lastPreviewNs, if (lim > 0) lim else nominalFps)
         if (due) {
-            val lod = if (recording) governor.fileLod else 0f
+            val lod = if (recording) maxOf(governor.fileLod, if (high != null && governor.displayLite) 3f else 0f) else 0f
             val grainRes = grainDensity(if (recording) minOf(encW, encH) else 1080)
-            displayProgram.draw(p, aspect, seed, texMat, 1f, FilmStamp.rect(p.stampKind),
+            val t0 = SystemClock.elapsedRealtimeNanos()
+            val reused = share && sharedFrame.valid && perfTimer.measureResult("visor_copia") {
+                sharedFrame.present(sz[0],sz[1],encA)
+            }
+            if (!reused) perfTimer.measure("visor") {
+                displayProgram.draw(p, aspect, seed, texMat, 1f, FilmStamp.rect(p.stampKind),
                     dust, FilmProgram.IDENT2, aspect, 0.05f, motion, preview=true, lod=lod, grainRes=grainRes,kncs=frameColor,split=split)
+            }
             swapDisplay(e)
+            if (FilmPerf.enabled) FilmPerf.add("cpu_visor", (SystemClock.elapsedRealtimeNanos() - t0) / 1_000_000f)
             lastPreviewNs = time
         }
-        if (recording) feedGovernor(frameStart, gapMs, lim)
+        if (recording) {
+            feedGovernor(frameStart, gapMs, lim)
+            if (share && sharedFrame.valid) perfSharedFrames++
+            if (share) {
+                val budget = 1000f / (if (lim>0) lim else nominalFps.coerceAtLeast(1))
+                val elapsed = (SystemClock.elapsedRealtimeNanos()-frameStart)/1_000_000f
+                sharedOverload = if (elapsed > budget*0.95f) sharedOverload+1 else 0
+                if (sharedOverload>=12 || governor.displayLite) sharedSlow=true
+            }
+        }
+        if (FilmPerf.enabled) {
+            perfTimer.poll()
+            FilmPerf.add("cpu_quadro", (SystemClock.elapsedRealtimeNanos() - frameStart) / 1_000_000f)
+            if (gapMs > 0f) FilmPerf.add("intervalo", gapMs)
+            FilmPerf.frame {
+                val now=SystemClock.elapsedRealtimeNanos()
+                val dt=(now-perfLastNs).coerceAtLeast(1L)/1e9
+                val ratesText=if(recording) {
+                    val r=java.lang.String.format(java.util.Locale.US,"gl_fps=%.1f envio_fps=%.1f visor_fps=%.1f frames_unicos=%d",
+                        (rates.inputs-perfLastInputs)/dt,(rates.sent-perfLastSent)/dt,(rates.previews-perfLastPreview)/dt,perfSharedFrames)
+                    perfLastNs=now;perfLastInputs=rates.inputs;perfLastSent=rates.sent;perfLastPreview=rates.previews;perfSharedFrames=0
+                    r
+                } else ""
+                val selected=if(high!=null)qualityLut else if(direct!=null)directLut else null
+                "rec=$recording selecionado=${videoLutMode.name} modo=${if (share && sharedFrame.valid) "compartilhado" else if(direct?.volumeLut==true) "beta_3d" else if(direct?.nativeBatch==true) "beta_atlas" else if (high != null) "qualidade" else if (direct != null) "leve" else if(fast!=null) "compat" else "completo"} " +
+                    "brilho=${selected?.opticalRoute ?: "off"} clareza=${selected?.clarityRoute ?: "off"} especial=${selected?.specialRoute ?: "off"} " +
+                    "bake=${selected?.bakeRoute ?: "off"} lut=${selected?.description ?: "compat"} qual_rejeicao=${if(quality && eligible && high==null)qualityLut.rejectReason else "none"} " +
+                    "leve_rejeicao=${if(eligible && direct==null)directLut.rejectReason else "none"} elegivel=$eligible " +
+                    "shared_ready=${sharedFrame.ready} shared_recuo=$sharedSlow nivel=${governor.level} arquivo=${encW}x$encH visor=${sz[0]}x${sz[1]} $ratesText"
+            }
+        }
     }
 
     /** Programa LITE do visor, criado na primeira vez que o governador pede (compilar custa alguns ms; não pesa fora da gravação). */
     private fun liteProgram(): FilmProgram? {
         progLite?.let { return it }
         if (liteFailed) return null
-        return try { FilmProgram(true, DeviceProfile.previewTaps, lite = true).also { progLite = it } }
+        return try { FilmProgram(true, DeviceProfile.previewTaps, lite = true, binaryDir = binaries).also { progLite = it } }
         catch (ex: RuntimeException) { liteFailed = true; null }
     }
 
@@ -1083,7 +1307,7 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     @Volatile var mirrorFile = 0
     @Volatile var turnOutput = false
 
-    private fun drawEncoder(e: EglCore, pr: FilmProgram, p: FilmParams?, seed: Float, dust: Float, ptsNs: Long, look: KLogLook? = null) {
+    private fun drawEncoder(e: EglCore, pr: FilmProgram, p: FilmParams?, seed: Float, dust: Float, ptsNs: Long, look: KLogLook? = null, shared:Boolean=false) {
         val es = encSurf ?: return
         try {
             fun sg(x: Float) = if (kotlin.math.abs(x) < 0.5f) 0f else if (x > 0f) 1f else -1f
@@ -1095,7 +1319,9 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
             val swap = a == 0f && d == 0f
             val aspect = if (swap) encH.toFloat() / encW else encW.toFloat() / encH
             check(e.makeCurrent(es)) { "EGL do codificador indisponível" }
-            EGL14.eglSwapInterval(e.dpy, 0)
+            if (!isBetaApp || !encoderSwapConfigured) {
+                encoderSwapConfigured=EGL14.eglSwapInterval(e.dpy, 0)
+            }
             GLES20.glViewport(0, 0, encW, encH)
             val sourceAspect = if (swap) inputH.toFloat() / inputW else inputW.toFloat() / inputH
             val sx = minOf(1f, aspect / sourceAspect)
@@ -1113,18 +1339,28 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
             } else if (p == null) {
                 pr.drawCopy(encTexMat, encA,kncs=frameColor)
             } else {
-                pr.draw(p, aspect, seed, encTexMat, 1f, FilmStamp.rect(p.stampKind), dust, encA, aspect, 0.05f, if (animateDust) 1f else 0f,
-                    lod = governor.fileLod, grainRes = grainDensity(minOf(encW, encH)),kncs=frameColor)
+                val draw = {
+                    pr.draw(p, aspect, seed, encTexMat, 1f, FilmStamp.rect(p.stampKind), dust, encA, aspect, 0.05f, if (animateDust) 1f else 0f,
+                        lod = governor.fileLod, grainRes = grainDensity(minOf(encW, encH)),kncs=frameColor)
+                }
+                val built = shared && perfTimer.measureResult("filme_unico") { sharedFrame.render(draw) }
+                val copied = built && perfTimer.measureResult("arquivo_copia") { sharedFrame.present(encW,encH) }
+                if (!copied) {
+                    sharedFrame.invalidate()
+                    if (shared) sharedSlow=true
+                    perfTimer.measure("arquivo", draw)
+                }
             }
             e.setPresentationTime(es, encoderPts(ptsNs))
             val delivered = e.swap2(es)
+            if (!delivered) sharedFrame.invalidate()
             if (delivered) {
-                if (showLook) rates.sent++
+                rates.sent++
                 if(steady.enabled) steady.sent(ptsNs)
                 if(look!=null) logWriter?.accepted(ptsNs)
             }
         } catch (ex: Exception) {
-
+            sharedFrame.invalidate()
             detachEncoderLocked()
         } finally {
             e.makeCurrent(e.surf)
@@ -1149,6 +1385,7 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
             checkNotNull(logProgram).drawRaw(pixels,encW,encH)
             e.setPresentationTime(es,encoderPts(ts))
             check(e.swap2(es))
+            rates.sent++
             owner.accepted(ts)
         } finally { e.makeCurrent(e.surf) }
     }
@@ -1194,10 +1431,18 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
         val e = egl
         val es = encSurf
         encSurf = null
+        if (encoderAttached && showLook && FilmPerf.enabled && perfStartNs>0L) {
+            val seconds=(SystemClock.elapsedRealtimeNanos()-perfStartNs).coerceAtLeast(1L)/1e9
+            android.util.Log.i(FilmPerf.TAG,java.lang.String.format(java.util.Locale.US,
+                "fim modo=%s duracao=%.2fs gl_fps=%.1f envio_fps=%.1f visor_fps=%.1f %s",videoLutMode.name,seconds,
+                rates.inputs/seconds,rates.sent/seconds,rates.previews/seconds,rates.totals()))
+        }
+        encoderSwapConfigured=false
         encoderAttached = false
         clipDisplayLocked = false
         if (e != null && es != null) {
             e.makeCurrent(e.surf)
+            sharedFrame.release()
             e.destroySurface(es)
         }
     }
@@ -1216,19 +1461,30 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
                         check(!logFailed && logLook != null)
                         if (logProgram == null) logProgram = KLogGl()
                     }
+                    warmup?.cancel()
                     encSurf = e.createWindowSurface(surface)
                     encW = w; encH = h
                     resetEncoderClock()
                     lastInputNs = 0L
                     lastPreviewNs = 0L
-                    rates.reset()
+                    rates.resetGl()
+                    perfTimer.release()
+                    FilmPerf.reset()
+                    perfStartNs=SystemClock.elapsedRealtimeNanos();perfLastNs=perfStartNs
+                    perfLastInputs=0;perfLastSent=0;perfLastPreview=0;perfSharedFrames=0
+                    encoderSwapConfigured=false
                     if (showLook && params?.lut != null) EGL14.eglSwapInterval(e.dpy, 0)
                     pipe?.drain() // preview samples must never be sent to a new encoder
                     steady.resetOutput()
                     governor.reset(SystemClock.uptimeMillis())
                     lastCamNs = 0L; fileDegradedToasted = false; overloadFrames = 0
                     cancelSample()
+                    sharedSlow=false; sharedOverload=0
+                    if ((FilmPerf.sharedOn || videoLutMode.shared) && showLook && params?.lut!=null && videoLutMode.highQuality) {
+                        sharedFrame.prepare(w,h)
+                    }
                     encoderAttached = true
+                    perfStartNs=SystemClock.elapsedRealtimeNanos();perfLastNs=perfStartNs
                     sizeDisplay()
                     clipDisplayLocked = true
                     ok = true
@@ -1263,6 +1519,9 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
     }
 
     private fun teardownGl() {
+        warmup?.cancel()
+        lastWarm = null
+        lastParams = null
         try { detachEncoderLocked() } catch (_: Exception) {}
         try {
             camST?.setOnFrameAvailableListener(null)
@@ -1270,6 +1529,9 @@ class FilmView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = nu
             camST?.release()
             prog?.release()
             progEnc?.release()
+            sharedFrame.release()
+            perfTimer.release()
+            FilmPerf.reset()
             qualityLut.release()
             directLut.release()
             livePrograms.release()
@@ -1330,10 +1592,18 @@ object FilmProcessor {
         var stamp = 0
         var lutTex = 0
         var prog: FilmProgram? = null
+        var mark = SystemClock.elapsedRealtimeNanos()
+        val stages = StringBuilder()
+        fun stage(name: String) {
+            val now = SystemClock.elapsedRealtimeNanos()
+            stages.append(name).append('=').append((now - mark) / 1_000_000).append("ms ")
+            mark = now
+        }
         try {
             // foto disparada antes de a LUT do filme ficar pronta: gera aqui (esta função roda fora da tela)
-            p.pendingRecipe?.let { p.lut=LutCompiler().build(it,33) }
-            if (p.lut == null) p.grade?.let { p.lut = FilmGrades.lut(it) }
+            p.pendingRetinal?.let { p.lut = RetinalFilm.bake(it.first,it.second,p.lutEdge) }
+            p.pendingRecipe?.let { p.lut=LutCompiler().build(it,p.lutEdge) }
+            if (p.lut == null) p.grade?.let { p.lut = FilmGrades.lut(it,p.lutEdge) }
             // 1) decodifica (reduz só se passar de ~20 MP) e aplica a orientação do EXIF nos pixels
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, bounds)
@@ -1360,10 +1630,12 @@ object FilmProcessor {
                 src = r
             }
             bmp = src
+            stage("decodificar_girar")
 
             // 2) contexto fora da tela + limite de textura da GPU
-            egl = EglCore(null, 1, 1)
+            egl = EglCore(null, 1, 1, preferEs3=true)
             prog = FilmProgram(false, 20)
+            stage("contexto_shader")
             val mt = IntArray(1)
             GLES20.glGetIntegerv(GLES20.GL_MAX_TEXTURE_SIZE, mt, 0)
             val maxT = if (mt[0] > 0) mt[0] else 4096
@@ -1411,7 +1683,12 @@ object FilmProcessor {
             bmp.recycle()
             bmp = null
             stamp = FilmStamp.upload(if (p.stampKind > 0) p.stampKind else 1)
-            p.lut?.let { lutTex = FilmLutGl.upload(it) }
+            p.lut?.let {
+                val fp = it.half != null && GLES20.glGetString(GLES20.GL_VERSION)?.startsWith("OpenGL ES 3") == true
+                GLES20.glGetError()
+                lutTex = FilmLutGl.upload(it,half=fp)
+                if(fp && GLES20.glGetError()!=GLES20.GL_NO_ERROR) lutTex = FilmLutGl.upload(it,tex=lutTex)
+            }
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texIds[1])
             GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_NEAREST)
@@ -1422,6 +1699,7 @@ object FilmProcessor {
             GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, texIds[1], 0)
             if (GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER) != GLES20.GL_FRAMEBUFFER_COMPLETE) return null
 
+            stage("texturas")
             // 4) revela
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texIds[0])
@@ -1432,17 +1710,23 @@ object FilmProcessor {
             val aspect = w.toFloat() / h
             prog.draw(p, aspect, p.frameSeed * 3.7f + 1f, flip, -1f, FilmStamp.rect(p.stampKind), p.frameSeed, FilmProgram.IDENT2, srcW.toFloat() / srcH, 0f,kncs=kncs, turn=0)
 
+            if (FilmPerf.enabled) { GLES20.glFinish(); stage("desenho_gpu") }
+
             // 5) lê os pixels (linha 0 = topo, graças ao flipY = -1) e comprime
             val buf = ByteBuffer.allocateDirect(w * h * 4).order(ByteOrder.nativeOrder())
             GLES20.glReadPixels(0, 0, w, h, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buf)
             if (GLES20.glGetError() != GLES20.GL_NO_ERROR) return null
+            stage("ler_pixels")
             buf.rewind()
             val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             out.copyPixelsFromBuffer(buf)
             val bos = ByteArrayOutputStream(w * h / 3)
             out.compress(Bitmap.CompressFormat.JPEG, quality, bos)
             out.recycle()
-            return copyExif(jpeg, bos.toByteArray(), cacheDir)
+            val result = copyExif(jpeg, bos.toByteArray(), cacheDir)
+            stage("jpeg_exif")
+            if (FilmPerf.enabled) android.util.Log.i(FilmPerf.TAG, "foto ${w}x$h $stages")
+            return result
         } catch (e: Throwable) {
 
             return null

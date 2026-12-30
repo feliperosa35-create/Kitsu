@@ -5,7 +5,7 @@ import android.content.Context
 /**
  * Como a LUT é APLICADA (não a tabela em si). Cada LUT, importada ou de filme, mantém a tabela 3D imutável e ganha estes controles,
  * que o shader aplica em cima do efeito (delta) dela. Nada aqui recompila a tabela: ajustar um controle custa só alguns cálculos por pixel.
- * O bake completo (nova tabela 33³) só acontece ao salvar a predefinição ([bake]).
+ * O bake completo (nova tabela na resolução de origem) só acontece ao salvar a predefinição ([bake]).
  *
  * Valores neutros (1, 1, 1, 1, 0, 0) = "como a LUT veio".
  */
@@ -33,27 +33,24 @@ data class ApplyRecipe(
     /** Extra de clareza no shader a partir do controle Detalhe. */
     val clarityBoost get() = detail * 0.55f
 
-    /**
-     * Gera a tabela 3D com os ajustes "assados" (mesma conta do shader, nos nós da grade). [Lut.rgba] é 8 bits; o resultado sai em
-     * texto .cube de 6 casas, pronto para [LutStore.import] ou para exportar.
-     */
-    fun bake(base: Lut, title: String): String {
+    fun bake(base: Lut, title: String): String = buildString { write(base,title,this) }
+
+    /** Emit rows as they are ready. Preserve half precision and the LUT's declared input space. */
+    internal fun write(base: Lut, title: String, sb: Appendable) {
         val n = base.size
-        val sb = StringBuilder(n * n * n * 24 + 64)
+        if (base.linear) sb.append("# kitsu:space=linear\n")
         sb.append("TITLE \"").append(title.replace('"', '\'')).append("\"\n")
-        sb.append("# Kitsu: LUT base + aplicacao (sombras ").append(shadows).append(", meios ").append(mids)
-            .append(", realces ").append(highs).append(", saturacao ").append(saturation).append(", pele ").append(skin).append(")\n")
-        sb.append("LUT_3D_SIZE ").append(n).append('\n')
+        sb.append("# Kitsu: LUT base + aplicacao (sombras ").append(shadows.toString()).append(", meios ").append(mids.toString())
+            .append(", realces ").append(highs.toString()).append(", saturacao ").append(saturation.toString()).append(", pele ").append(skin.toString()).append(")\n")
+        sb.append("LUT_3D_SIZE ").append(n.toString()).append('\n')
         val c = clamped()
-        val px = base.rgba
         for (b in 0 until n) for (g in 0 until n) for (r in 0 until n) {
             val o = (g * (n * n) + (b * n + r)) * 4
             val pre = floatArrayOf(r / (n - 1f), g / (n - 1f), b / (n - 1f))
-            val post = floatArrayOf((px[o].toInt() and 255) / 255f, (px[o + 1].toInt() and 255) / 255f, (px[o + 2].toInt() and 255) / 255f)
+            val post = FloatArray(3) { base.channel(o+it) }
             val out = c.applyTo(pre, post)
-            for (k in 0..2) { sb.append(String.format(java.util.Locale.US, "%.6f", out[k].coerceIn(0f, 1f))); sb.append(if (k < 2) ' ' else '\n') }
+            for (k in 0..2) { sb.append(out[k].coerceIn(0f, 1f).toString()); sb.append(if (k < 2) ' ' else '\n') }
         }
-        return sb.toString()
     }
 
     /** A mesma conta de FilmShader (bloco "ApplyRecipe"): [pre] = cor antes da LUT, [post] = depois. */
@@ -93,6 +90,17 @@ data class ApplyRecipe(
 /** Guarda a aplicação de cada LUT/grade pelo nome; o ajuste volta sozinho na próxima abertura. */
 internal object ApplyStore {
     private const val PREFS = "kitsu_apply_recipes"
+    fun migrateFilmNames(ctx: Context, names: Map<String, String>) {
+        val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val migration = ctx.getSharedPreferences("kitsu_apply_migrations", Context.MODE_PRIVATE)
+        if (migration.getBoolean("film_looks_authorial_v2", false)) return
+        val e = p.edit()
+        for ((old, new) in names) {
+            if (!p.contains(new)) p.getString(old, null)?.let { e.putString(new, it) }
+        }
+        e.apply()
+        migration.edit().putBoolean("film_looks_authorial_v2", true).apply()
+    }
     fun load(ctx: Context, key: String?): ApplyRecipe =
         if (key == null) ApplyRecipe.NEUTRAL else ApplyRecipe.decode(ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(key, null))
     fun save(ctx: Context, key: String, r: ApplyRecipe) {

@@ -124,7 +124,7 @@ internal class FilmStrip(
         fun stock(s: FilmStock, pixels: IntArray): IntArray {
             val grade = s.grade
             if (grade != null) {
-                val lut = FilmGrades.ready(grade) ?: FilmGrades.build(grade, 9)
+                val lut = FilmGrades.ready(grade,49) ?: FilmGrades.ready(grade) ?: FilmGrades.build(grade, 9)
                 return LutSampler.mapKotlin(lut, pixels)
             }
             // Approximate the legacy non-LUT films with their matrix and tonal controls.

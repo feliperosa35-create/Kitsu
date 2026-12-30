@@ -84,7 +84,7 @@ internal class LutStorage(private val act:Activity,private val applyPreset:(LutR
                     act.runOnUiThread { if(!act.isDestroyed) { applyPreset(imported); toast("Preset aplicado.") } }
                 } else {
                     val r=LutRecipe.decode(checkNotNull(frozen))
-                    val cube=if(code==7304) LutCompiler().build(r,33) else null
+                    val cube=if(code==7304) LutCompiler().build(r,49) else null
                     act.contentResolver.openOutputStream(uri,"wt")!!.bufferedWriter().use { output ->
                         if(cube!=null) CubeWriter.write(cube,output) else output.write(r.encode())
                     }

@@ -23,7 +23,10 @@ tools=code.split('internal fun MainActivity.refreshCaptureTools()',1)[1].split('
 for token in ['SelfieMirror.labels','flipWhileRecordingEnabled','applyPreviewMirror','reconfigureCapture(true)']:
     assert token in tools,token
 film=(main/'java/com/example/procam/FilmUi.kt').read_text()
-for token in ['"Qualidade LUT"','9 -> VideoLutMode.entries.indices','9 -> film.videoLutMode.ordinal','film.selectVideoLut(VideoLutMode.entries[i])']:
+assert 'film.videoLutMode.ordinal' not in film
+assert 'VideoLutMode.entries' not in film
+for token in ['"Qualidade LUT"','9 -> film.videoLutModes.indices','9 -> film.videoLutModes.indexOf(film.videoLutMode)',
+              'val option = film.videoLutModes[i]','film.selectVideoLut(film.videoLutModes[i])']:
     assert token in film,token
 cat=json.loads((main/'assets/kitsu_en.json').read_text())
 for label in ['Qualidade LUT','Fluidez','Precisão','Frontal ↔ traseira durante o REC','Selfie (câmera frontal)','Virar gravando']:

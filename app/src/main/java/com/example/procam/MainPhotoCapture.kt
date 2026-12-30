@@ -170,7 +170,7 @@ internal fun MainActivity.runProcess(
 ) {
     if (!selfie.classic || !mirror) {
         ui.removeCallbacks(busyGuard)
-        procExec.execute { savePhoto(frames.first(), aspect, look, mirror) }
+        processCaptured { savePhoto(frames.first(), aspect, look, mirror) }
         return
     }
     val st = denoiseStrength; val tx = textureAmount; val gr = grainAmount; val au = autoNoise
@@ -183,7 +183,7 @@ internal fun MainActivity.runProcess(
         if (early) photoBusy = false
         if (heavy) toast("Aprimorando a selfie…")
     }
-    procExec.execute {
+    val accepted = processCaptured {
         try {
             // com filme analógico o espelho continua depois do "revelado" (a ordem importa); sem filme, vai junto no EXIF
             val out = SelfieDenoise.process(frames, st, tx, gr, au, formatLabel, mirror && look == null && mirrorPhotoFiles(), scale)
@@ -194,4 +194,5 @@ internal fun MainActivity.runProcess(
             if (!early) runOnUiThread { photoBusy = false }
         }
     }
+    if (!accepted) { pendingJobs.decrementAndGet(); photoBusy = false }
 }

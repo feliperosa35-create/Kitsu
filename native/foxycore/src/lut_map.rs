@@ -16,7 +16,9 @@ fn pair(b: &[u8], i: usize, t: i32) -> i32 {
 
 /// `rgba`: n*n*n*4 bytes, pixel (g*(n*n) + b*n + r). `pixels`/`out`: ARGB (alfa descartado, sai opaco).
 pub fn map_range(rgba: &[u8], n: usize, pixels: &[i32], out: &mut [i32]) {
-    let q: Vec<i32> = (0..256).map(|v| (v * (n as i32 - 1) * 128 + 127) / 255).collect();
+    let q: Vec<i32> = (0..256)
+        .map(|v| (v * (n as i32 - 1) * 128 + 127) / 255)
+        .collect();
     let blue = 4 * n;
     let green = 4 * n * n;
     let top = n as i32 - 2;
@@ -43,7 +45,7 @@ pub fn map_range(rgba: &[u8], n: usize, pixels: &[i32], out: &mut [i32]) {
 
 /// Divide as linhas entre as threads; devolve false se os tamanhos não batem.
 pub fn map(rgba: &[u8], n: usize, pixels: &[i32], out: &mut [i32], threads: usize) -> bool {
-    if n < 2 || n > 33 || rgba.len() != n * n * n * 4 || pixels.len() != out.len() {
+    if n < 2 || n > 49 || rgba.len() != n * n * n * 4 || pixels.len() != out.len() {
         return false;
     }
     let t = threads.clamp(1, 8).min((pixels.len() / 4096).max(1));
@@ -73,7 +75,7 @@ pub extern "system" fn Java_com_example_procam_NativeCore_lutMap(
     let r = catch_unwind(AssertUnwindSafe(|| -> Option<()> {
         let n = size as usize;
         let len = env.get_array_length(&pixels).ok()? as usize;
-        if env.get_array_length(&out).ok()? as usize != len || !(2..=33).contains(&n) {
+        if env.get_array_length(&out).ok()? as usize != len || !(2..=49).contains(&n) {
             return None;
         }
         let mut lut = vec![0i8; n * n * n * 4];
@@ -90,7 +92,11 @@ pub extern "system" fn Java_com_example_procam_NativeCore_lutMap(
         }
         env.set_int_array_region(&out, 0, &res).ok()
     }));
-    if matches!(r, Ok(Some(()))) { JNI_TRUE } else { JNI_FALSE }
+    if matches!(r, Ok(Some(()))) {
+        JNI_TRUE
+    } else {
+        JNI_FALSE
+    }
 }
 
 #[cfg(test)]
@@ -99,33 +105,46 @@ mod tests {
 
     fn identity(n: usize) -> Vec<u8> {
         let mut v = vec![0u8; n * n * n * 4];
-        for b in 0..n { for g in 0..n { for r in 0..n {
-            let o = (g * n * n + b * n + r) * 4;
-            let s = |x: usize| ((x as f32 / (n - 1) as f32) * 255.0 + 0.5) as u8;
-            v[o] = s(r); v[o + 1] = s(g); v[o + 2] = s(b); v[o + 3] = 255;
-        } } }
+        for b in 0..n {
+            for g in 0..n {
+                for r in 0..n {
+                    let o = (g * n * n + b * n + r) * 4;
+                    let s = |x: usize| ((x as f32 / (n - 1) as f32) * 255.0 + 0.5) as u8;
+                    v[o] = s(r);
+                    v[o + 1] = s(g);
+                    v[o + 2] = s(b);
+                    v[o + 3] = 255;
+                }
+            }
+        }
         v
     }
 
     #[test]
     fn identity_lut_keeps_colors_within_one_step() {
-        let lut = identity(33);
-        let px: Vec<i32> = (0..20_000).map(|i| (0xFF00_0000u32 | (i as u32).wrapping_mul(2654435761) & 0xFFFFFF) as i32).collect();
-        let mut out = vec![0i32; px.len()];
-        assert!(map(&lut, 33, &px, &mut out, 3));
-        for (a, b) in px.iter().zip(&out) {
-            for sh in [0, 8, 16] {
-                let d = ((a >> sh) & 255) - ((b >> sh) & 255);
-                assert!(d.abs() <= 1, "{a:x} -> {b:x}");
+        for edge in [33, 49] {
+            let lut = identity(edge);
+            let px: Vec<i32> = (0..20_000)
+                .map(|i| (0xFF00_0000u32 | (i as u32).wrapping_mul(2654435761) & 0xFFFFFF) as i32)
+                .collect();
+            let mut out = vec![0i32; px.len()];
+            assert!(map(&lut, edge, &px, &mut out, 3));
+            for (a, b) in px.iter().zip(&out) {
+                for sh in [0, 8, 16] {
+                    let d = ((a >> sh) & 255) - ((b >> sh) & 255);
+                    assert!(d.abs() <= 1, "{a:x} -> {b:x}");
+                }
+                assert_eq!((*b as u32) >> 24, 0xFF);
             }
-            assert_eq!((*b as u32) >> 24, 0xFF);
         }
     }
 
     #[test]
     fn threads_match_single_thread_and_bad_sizes_are_refused() {
         let lut = identity(17);
-        let px: Vec<i32> = (0..50_000).map(|i| (i * 7919) as i32 | 0xFF00_0000u32 as i32).collect();
+        let px: Vec<i32> = (0..50_000)
+            .map(|i| (i * 7919) as i32 | 0xFF00_0000u32 as i32)
+            .collect();
         let (mut a, mut b) = (vec![0; px.len()], vec![0; px.len()]);
         assert!(map(&lut, 17, &px, &mut a, 1) && map(&lut, 17, &px, &mut b, 6));
         assert_eq!(a, b);

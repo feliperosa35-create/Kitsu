@@ -1,11 +1,10 @@
 package com.example.procam
 
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import kotlin.math.*
 
 /**
- * Color grading dos filmes "de cinema": cada [Grade] vira uma LUT 3D 33x33x33, usada pelo mesmo caminho das LUTs .cube.
+ * Color grading dos filmes "de cinema": cada [Grade] vira uma LUT 3D 49³ ou 33³, usada pelo mesmo caminho das LUTs .cube.
  *
  * Ordem, para cada cor de entrada (sRGB):
  * 1. conversão para OKLab antes de ajustar as cores;
@@ -42,32 +41,51 @@ class Grade(
     /** Emulação de espaço de cor (Obsidiana): quando existe, a LUT vem de [Obsidiana] e os demais campos são ignorados. */
     val space: Obsidiana.Mode? = null,
     /** Motor de estilo (Asfalto, Penumbra): a LUT vem de [Toned]. */
-    val toned: Toned.Recipe? = null
+    val toned: Toned.Recipe? = null,
+    /** Densidade cromática nas extremidades, sem alterar a curva de L. Todos os looks OKLab usam o mesmo motor. */
+    val densityStrength: Float = 0.12f,
+    /** Peso da tinta sobre cinzas (0 = neutros protegidos; 1 = tinta plena). */
+    val neutralTone: Float = 0.36f,
+    /** Tabela SDR fixa, quando o look já foi calibrado/avaliado como uma LUT .cube. */
+    val fixedTable: ((String, Int) -> Lut)? = null
 )
 
 object FilmGrades {
     private const val N = 33
-    // sem trava: a tela nunca espera uma LUT que está sendo gerada em outra thread
-    private val cache = ConcurrentHashMap<String, Lut>()
-    private val pending = ConcurrentHashMap<String, Boolean>()
+    @Volatile internal var openNative: ((String) -> java.io.InputStream)? = null
+    private data class Key(val name: String, val size: Int)
+    private val cache = object : LinkedHashMap<Key,Lut>(8, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key,Lut>) = size > 4
+    }
+    private val pending = HashMap<Key,MutableList<() -> Unit>>()
     private val worker = Executors.newSingleThreadExecutor()
 
-    /** LUT já pronta, ou null. Pode ser chamada na thread principal. */
-    fun ready(g: Grade): Lut? = cache[g.name]
+    fun ready(g: Grade, size: Int = N): Lut? = synchronized(cache) { cache[Key(g.name,size)] }
 
-    /** Gera se precisar (demora): só chame fora da thread principal. Devolve sempre a mesma instância. */
-    fun lut(g: Grade): Lut = cache[g.name] ?: build(g).let { cache.putIfAbsent(g.name, it) ?: it }
+    /** Only lookup and publication hold the lock. Decoding and fallback generation run off the UI thread. */
+    fun lut(g: Grade, size: Int = N): Lut {
+        ready(g,size)?.let { return it }
+        val open = openNative
+        val loaded = if (size == 49 && open != null) {
+            try { open(NativeFilmTable.path(g.name)).use { NativeFilmTable.read(g.name,it) } }
+            catch (_: java.io.IOException) { null }
+            catch (_: IllegalArgumentException) { null }
+        } else null
+        val value = loaded ?: build(g,size)
+        return synchronized(cache) { cache.getOrPut(Key(g.name,size)) { value } }
+    }
 
-    /** Gera em segundo plano e chama [onReady] (na thread de geração) quando terminar. */
-    fun request(g: Grade, onReady: () -> Unit) {
-        if (pending.putIfAbsent(g.name, true) != null) return
+    fun request(g: Grade, size: Int = N, onReady: () -> Unit) {
+        val key = Key(g.name,size)
+        synchronized(pending) {
+            pending[key]?.let { it.add(onReady); return }
+            pending[key] = mutableListOf(onReady)
+        }
         worker.execute {
-            try {
-                lut(g)
-                onReady()
-            } finally {
-                pending.remove(g.name)
-            }
+            val callbacks: List<() -> Unit>
+            try { lut(g,size) }
+            finally { callbacks = synchronized(pending) { pending.remove(key).orEmpty() } }
+            callbacks.forEach { it() }
         }
     }
 
@@ -77,10 +95,13 @@ object FilmGrades {
             .75f,high/1000f, .90f,shoulder/1000f, 1f,1f)
 
     fun build(g: Grade, size: Int = N): Lut {
+        g.fixedTable?.let { return it(g.name, size) }
         g.cine?.let { return CineGrade.build(it, size) }
         g.space?.let { return Obsidiana.build(g.name, it, size) }
         g.toned?.let { return Toned.build(g.name, it, size) }
         val out = ByteArray(size * size * size * 4)
+        val half = if (size >= N) ShortArray(out.size) else null
+        val one = toHalfBits(1f)
         val tone = FloatArray(1025) { spline(g.curve, it / 1024f) }
         val linear = FloatArray(size) { toLinear(it / (size - 1f)) }
         val lab = FloatArray(3)
@@ -88,10 +109,15 @@ object FilmGrades {
             LutColor.lab(linear[r], linear[gr], linear[b], lab, 0)
             val c = grade(g, lab, tone)
             val o = (gr * size * size + b * size + r) * 4
-            for (k in 0 until 3) out[o + k] = (c[k].coerceIn(0f, 1f) * 255f + 0.5f).toInt().toByte()
+            for (k in 0 until 3) {
+                val v = c[k].coerceIn(0f, 1f)
+                out[o + k] = (v * 255f + 0.5f).toInt().toByte()
+                half?.set(o + k, toHalfBits(v))
+            }
             out[o + 3] = 255.toByte()
+            half?.set(o + 3, one)
         }
-        return Lut(g.name, size, out)
+        return Lut(g.name, size, out, half)
     }
 
     /** Hermite monotônica (Fritsch-Carlson): sem ondulações nem inversões de tom. */
@@ -160,7 +186,7 @@ object FilmGrades {
         }
         // Proteção cromática gradual, inclusive nas peles mais escuras.
         val skin = (1f - smooth(14f, 39f, abs(angle(hue - 50f)))) *
-            smooth(0.008f, 0.035f, chroma) * (1f - smooth(0.14f, 0.205f, chroma))
+            smooth(0.005f, 0.028f, chroma) * (1f - smooth(0.14f, 0.205f, chroma))
         // A curva ainda modela o rosto, preservando textura nas sombras.
         lum += (source - lum) * 0.28f * skin
         turn *= 1f - 0.78f * skin
@@ -170,6 +196,9 @@ object FilmGrades {
         // Cores já intensas ganham menos saturação. Dessaturação continua seletiva.
         val headroom = if (gain > 0f) 1f - 0.82f * smooth(0.10f, 0.26f, chroma) else 1f
         chroma *= 1f + gain * headroom
+        // Densidade de negativo: controla croma próximo ao preto e ao branco, não a exposição.
+        val extremes = max(1f - smooth(0.12f, 0.40f, source), smooth(0.72f, 0.98f, source))
+        chroma *= 1f - g.densityStrength.coerceIn(0f, 0.65f) * extremes * (1f - 0.70f * skin)
         lum = (lum + light * 4f * lum * (1f - lum)).coerceIn(0f, 1f)
 
         var a = chroma * cos(rad)
@@ -183,7 +212,7 @@ object FilmGrades {
         val cool = smooth(0.015f, 0.065f, chroma) * (1f - smooth(28f, 70f, abs(angle(hue - 248f))))
         val warmLight = (1f - smooth(20f, 65f, abs(angle(g.highs.hue - 73f)))) * wH
         val guard = (1f - 0.65f * cool * warmLight) * smooth(0.05f, 0.34f, lum) * (1f - smooth(0.80f, 0.985f, lum)) *
-            (0.36f + 0.64f * colored) * (1f - 0.78f * skin) * g.split
+            (g.neutralTone + (1f - g.neutralTone) * colored) * (1f - 0.78f * skin) * g.split
         fun add(t: Tone, w: Float) {
             val h = Math.toRadians(t.hue.toDouble()).toFloat()
             a += cos(h) * t.amount * w * guard

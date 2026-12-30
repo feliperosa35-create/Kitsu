@@ -22,24 +22,27 @@ fun main() {
     check(displayCount(12,12)==120)
     check(VideoRates.previewDue(5L,100L,24))
     val m = VideoRates()
-    m.reset()
-    m.mode = "LUT Leve"
-    fun read(seconds: Int, out: Long, start: Long = 10L) =
-        m.panel(start,start+seconds*1_000_000_000L,out)
-    check(read(0,0)=="\nLUT Leve")
+    m.resetGl()
+    m.begin(10L,true,0)
+    check(m.poll(10L,0)==null)
     m.inputs = 48
     m.captured.set(48)
     m.sent = 46
-    m.previews = 24
-    check("Saída 7,0" in read(2,14))
-    m.mode = "LUT Qualidade · FP16"
+    m.previews = 48
+    repeat(24) { m.previewUpdated(true,10L+(it+1)*1_000_000_000L/12) }
+    val first = checkNotNull(m.poll(2_000_000_010L,14)).panel()
+    check("Saída 7,0" in first && "Visor 12,0" in first && "Envio 23,0" in first)
     m.inputs += 48
     m.captured.addAndGet(48)
     m.sent += 48
     m.previews += 48
-    check("Saída 24,0" in read(4,62))
-    m.reset()
-    check(read(0,0,100L)=="\nFilme")
-    check("Saída 0,0" in read(2,0,100L))
-    println("PASS cadence, counter deltas, reset, pt-BR")
+    check("Saída 24,0" in checkNotNull(m.poll(4_000_000_010L,62)).panel())
+    m.end()
+    m.resetGl()
+    m.begin(100L,false,null)
+    check(m.poll(100L,null)==null)
+    repeat(58) { m.previewUpdated(false,100L+(it+1)*1_000_000_000L/29) }
+    val direct = checkNotNull(m.poll(2_000_000_100L,null)).panel()
+    check("Visor 29,0" in direct && "Saída" !in direct && "GL" !in direct)
+    println("PASS cadence, direct and GPU counters, reset, pt-BR")
 }

@@ -290,8 +290,8 @@ internal fun MainActivity.proTickOnce(): Long {
         if (minutes >= 60) "≈ %dh%02d restantes".format(minutes / 60, minutes % 60) else "≈ $minutes min restantes"
     } catch (_: Exception) { "" } else ""
     o.invalidate()
-    if (recording && pro.timecode) {
-        tvRecTimer.displayText = klog.timer + Monitor.timecode(SystemClock.elapsedRealtimeNanos() - recStartElapsedNs, recFps)
+    if (recording && shutterRecording && pendingClipStop == null && pro.timecode) {
+        tvRecTimer.displayText = klog.timer + Monitor.timecode(SystemClock.elapsedRealtimeNanos() - recStartElapsedNs, recFps) + previewRateSuffix
         return 33L
     }
     return 1000L

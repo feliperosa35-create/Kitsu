@@ -13,3 +13,11 @@ As dependências Android efetivamente resolvidas e as dependências do Cargo.loc
 - Android platform APIs and codecs remain subject to the applicable platform terms. This notice does not imply a grant of third-party patents or trademarks.
 
 See / Veja: CONTRIBUTOR attribution in `CONTRIBUTORS.md`; licensing limitations in `AUDITORIA_LICENCAS.md`.
+
+
+## Color-renderer architectural references / Referências de arquitetura de cor (Kitsu Beta 5)
+
+- **libplacebo contributors** — https://github.com/haasn/libplacebo ; shader composition and caching documentation: https://github.com/haasn/libplacebo/blob/master/docs/glsl.md ; bounded binary/cache API: https://github.com/haasn/libplacebo/blob/master/src/include/libplacebo/cache.h . Reference for per-pass binary reuse, bounded GPU resource caching, and avoiding redundant parameter uploads.
+- **OpenColorIO contributors / Academy Software Foundation** — https://github.com/AcademySoftwareFoundation/OpenColorIO ; GPU processor and shader description: https://opencolorio.readthedocs.io/en/stable/api/processors.html and https://opencolorio.readthedocs.io/en/stable/api/shaders.html ; LUT composition and shaper concepts: https://opencolorio.readthedocs.io/en/stable/guides/using_ocio/using_ocio.html .
+
+Kitsu Beta 5 contains independently written Kotlin/OpenGL ES implementations informed by these publicly documented techniques. Neither library is linked, bundled, or copied; no endorsement or affiliation is implied. Upstream projects retain their own licenses. / O Kitsu Beta 5 usa implementação própria, em Kotlin/OpenGL ES, inspirada nas técnicas documentadas. Nenhuma das bibliotecas foi incorporada, vinculada ou copiada; não há vínculo ou endosso. As licenças dos projetos originais permanecem inalteradas.

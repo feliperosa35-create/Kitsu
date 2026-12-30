@@ -50,6 +50,8 @@ class SettingsOrganizationTest {
         assertFalse(labels(panel).contains(uiText("Virar gravando")))
         assertTrue(labels(panel).contains(uiText("Selfie (câmera frontal)")))
         controller.destroy()
+        assertTrue(a.ioExec.isShutdown)
+        assertTrue(a.procExec.isShutdown)
     }
 
     @Test fun lutQualityIsIndependentOfAnalogEffectSelection() {
@@ -62,13 +64,15 @@ class SettingsOrganizationTest {
         val items = a.findViewById<LinearLayout>(R.id.analogItems)
         assertEquals(2, items.childCount)
         val before = a.film.videoLutMode
-        val next = if (before == VideoLutMode.LIGHT) VideoLutMode.QUALITY else VideoLutMode.LIGHT
-        val card = items.getChildAt(next.ordinal)
+        val next = a.film.videoLutModes.single { it != before }
+        val card = items.getChildAt(a.film.videoLutModes.indexOf(next))
         card.performClick()
         assertEquals(next, a.film.videoLutMode)
         assertTrue(card.isSelected)
-        assertSame(card,items.getChildAt(next.ordinal))
+        assertSame(card,items.getChildAt(a.film.videoLutModes.indexOf(next)))
         assertEquals(next == VideoLutMode.LIGHT,a.getSharedPreferences("lut_live",0).getBoolean("fast",true))
         controller.destroy()
+        assertTrue(a.ioExec.isShutdown)
+        assertTrue(a.procExec.isShutdown)
     }
 }

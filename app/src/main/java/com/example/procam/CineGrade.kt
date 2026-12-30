@@ -72,15 +72,22 @@ object CineGrade {
 
     fun build(look: CineLook, size: Int = SIZE): Lut {
         val out = ByteArray(size * size * size * 4)
+        val half = if (size >= SIZE) ShortArray(out.size) else null
+        val one = toHalfBits(1f)
         val pre = Pre(look)
         val px = DoubleArray(3)
         for (b in 0 until size) for (g in 0 until size) for (r in 0 until size) {
             grade(look, pre, r / (size - 1.0), g / (size - 1.0), b / (size - 1.0), px)
             val o = (g * size * size + b * size + r) * 4
-            for (k in 0 until 3) out[o + k] = (px[k].coerceIn(0.0, 1.0) * 255.0 + 0.5).toInt().toByte()
+            for (k in 0 until 3) {
+                val v=px[k].coerceIn(0.0, 1.0)
+                out[o + k] = (v * 255.0 + 0.5).toInt().toByte()
+                half?.set(o + k, toHalfBits(v.toFloat()))
+            }
             out[o + 3] = 255.toByte()
+            half?.set(o + 3, one)
         }
-        return Lut(look.name, size, out)
+        return Lut(look.name, size, out, half)
     }
 
     /** Tabela em ponto flutuante (R varia mais rápido, depois G, depois B): ordem do .cube. */

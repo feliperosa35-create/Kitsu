@@ -92,7 +92,7 @@ internal fun MainActivity.tryWriteRaw() {
         rawResult = null
         Triple(image, result, capture)
     }
-    ioExec.execute { saveDng(image, result, capture) }
+    if (!ioExec.trySubmit { saveDng(image, result, capture) }) image.close()
 }
 
 internal fun MainActivity.saveDng(img: Image, res: TotalCaptureResult, capture: RawCapture) {

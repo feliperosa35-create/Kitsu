@@ -15,7 +15,8 @@ internal class LutRender(private val applied:()->Unit) {
     private var wanted:LutRecipe?=null
     private var current:LutRecipe?=null
     private var currentSize=0
-    private var requestedSize=33
+    var finalSize=33
+    private var requestedSize=finalSize
     private var nextAt=0L
     var lut:Lut?=null
         private set
@@ -33,11 +34,11 @@ internal class LutRender(private val applied:()->Unit) {
     val sampleSize get()=if(basic || economy) 192 else if(modest) 256 else 320
     val scopePeriod get()=if(basic || economy) 760L else if(modest) 540L else 360L
 
-    fun pending()=wanted?.takeIf { it!=current || currentSize!=33 }
+    fun pending()=wanted?.takeIf { it!=current || currentSize!=finalSize }
 
     // O seletor usa a mesma fila e a mesma grade final do vídeo, sem outra cópia do compilador.
     fun sample(state:LutRecipe,pixels:IntArray,done:(IntArray)->Unit) {
-        val n=33
+        val n=finalSize
         worker.execute {
             val cube=compiler.build(state,n)
             val frame=LutSampler.map(cube,pixels)
@@ -48,8 +49,8 @@ internal class LutRender(private val applied:()->Unit) {
     fun request(state:LutRecipe,final:Boolean) {
         if(released) return
         val target=state.colorOnly()
-        val n=if(final) 33 else size
-        if(target==wanted && (n==requestedSize || requestedSize==33)) return
+        val n=if(final) finalSize else size
+        if(target==wanted && (n==requestedSize || requestedSize==finalSize)) return
         wanted=target
         requestedSize=n
         version.incrementAndGet()
@@ -57,8 +58,8 @@ internal class LutRender(private val applied:()->Unit) {
         if(!working) schedule()
     }
     private fun schedule() {
-        if(released || (wanted==current && (currentSize==requestedSize || currentSize==33))) return
-        ui.postAtTime(build,if(requestedSize==33) SystemClock.uptimeMillis() else maxOf(nextAt,SystemClock.uptimeMillis()))
+        if(released || (wanted==current && (currentSize==requestedSize || currentSize==finalSize))) return
+        ui.postAtTime(build,if(requestedSize==finalSize) SystemClock.uptimeMillis() else maxOf(nextAt,SystemClock.uptimeMillis()))
     }
     private val build=Runnable {
         val state=wanted ?: return@Runnable

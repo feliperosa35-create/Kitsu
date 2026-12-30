@@ -46,7 +46,10 @@ internal fun MainActivity.prepareTexture() {
             cancelNightPhoto?.invoke()
             return true
         }
-        override fun onSurfaceTextureUpdated(s: SurfaceTexture) {}
+        override fun onSurfaceTextureUpdated(s: SurfaceTexture) {
+            if (shutterRecording && isFilmReady)
+                film.rates.previewUpdated(false,android.os.SystemClock.elapsedRealtimeNanos())
+        }
     }
     if (texture.isAvailable && handler != null && camera == null) openCamera()
 }

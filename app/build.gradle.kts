@@ -5,6 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 android {
+    if (project.hasProperty("kitsuBeta")) sourceSets.getByName("debug").assets.srcDir("src/beta/assets")
     namespace = "com.example.procam"
     compileSdk = 36
     buildToolsVersion = "35.0.0"
@@ -18,6 +19,8 @@ android {
         val stableVersionCode = 108
         val stableVersionName = "1.8.4"
         versionCode = when {
+            project.hasProperty("kitsuBeta") -> 123
+            project.hasProperty("filmLooksLab") -> 110
             project.hasProperty("kitsuTest") -> 104
             project.hasProperty("recordingLab") -> 101
             project.hasProperty("kncsLab") -> 10
@@ -61,7 +64,15 @@ android {
     }
     buildTypes {
         debug {
-            if (project.hasProperty("recordingLab")) {
+            if (project.hasProperty("kitsuBeta")) {
+                applicationIdSuffix = ".beta"
+                manifestPlaceholders["kitsuLabel"] = "Kitsu Beta"
+                versionNameSuffix = "-beta.13"
+            } else if (project.hasProperty("filmLooksLab")) {
+                applicationIdSuffix = ".filmlookslab"
+                manifestPlaceholders["kitsuLabel"] = "Kitsu Film Lab"
+                versionNameSuffix = "-filmlooks.3"
+            } else if (project.hasProperty("recordingLab")) {
                 applicationIdSuffix = ".recordinglab"
                 manifestPlaceholders["kitsuLabel"] = "Kitsu Test"
                 versionNameSuffix = "-recording-test"
