@@ -1,0 +1,21 @@
+name: Publish Kitsu Beta 13
+on:
+  push:
+    branches: [beta-13]
+    paths: ['.github/workflows/kitsu-beta-13.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'feliperosa35-create/Kitsu' && github.event.head_commit.message == 'Publish Kitsu Beta 13 pre-release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Create source pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          gh api "repos/$GH_REPO/contents/Kitsu_Beta_13_Tecnico.md?ref=ba4b99b8bc84619fe689ba5734cb8798c396be1e" -H 'Accept: application/vnd.github.raw+json' > notes.md
+          gh release create v1.8.4-beta.13 --target "ba4b99b8bc84619fe689ba5734cb8798c396be1e" --prerelease --latest=false --title 'Kitsu Beta 13' --notes-file notes.md
